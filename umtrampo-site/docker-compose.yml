@@ -6,7 +6,7 @@ services:
     image: REGISTRY_URL/umtrampo-site:latest   # substitua pelo endereço do seu registry privado
     restart: unless-stopped
     environment:
-      - URL_APP=https://app.umtrampo.com.br
+      - URL_APP=https://sistema.umtrampo.app/
     volumes:
       - "/etc/localtime:/etc/localtime:ro"
     networks:

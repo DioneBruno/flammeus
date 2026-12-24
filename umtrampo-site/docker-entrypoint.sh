@@ -4,7 +4,7 @@ set -e
 # URL_APP: endereço do app de serviços (app-servicos), para onde vão os botões do site.
 cat > /usr/share/nginx/html/env-config.js <<CFG
 window.__env = {
-  URL_APP: "${URL_APP:-https://app.umtrampo.com.br}",
+  URL_APP: "${URL_APP:-https://sistema.umtrampo.app/}",
 };
 CFG
 
