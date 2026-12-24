@@ -5,6 +5,8 @@ import type { Limites } from "src/@modules/http/servicos.http";
 import { urlApi } from "src/@modules/http/urlApi";
 
 const NOME_PADRAO = "Serviços";
+/** Usado quando a empresa não enviou um ícone pelo painel. */
+const ICONE_PADRAO = "/icons/icon-192x192.png";
 /** O boot espera a marca para montar o app: sem resposta em 5 s segue com o padrão. */
 const ESPERA_LAYOUT_MS = 5000;
 
@@ -37,6 +39,11 @@ export const useMarcaStore = defineStore("marca", {
     googleClientId: null as string | null,
     googleMapsKey: null as string | null,
   }),
+
+  getters: {
+    /** Ícone para exibir nas telas: o da empresa ou o padrão. */
+    icone: (state) => state.iconeUrl || ICONE_PADRAO,
+  },
 
   actions: {
     /** Busca a marca da empresa (pelo domínio) e aplica no documento; falhando, mantém o padrão. */

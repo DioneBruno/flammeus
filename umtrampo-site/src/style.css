@@ -112,6 +112,13 @@ a {
   line-height: 1;
 }
 
+.marca__simbolo {
+  height: 1.5em;
+  width: auto;
+  margin-right: 0.35em;
+  vertical-align: middle;
+}
+
 .marca span {
   color: var(--amarelo);
 }

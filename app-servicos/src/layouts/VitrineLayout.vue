@@ -2,11 +2,20 @@
   <q-layout view="hHh lpR fFf">
     <q-header class="bg-white text-grey-9" bordered>
       <q-toolbar class="barra">
-        <q-avatar v-if="marca.iconeUrl" size="32px" rounded class="q-mr-sm">
-          <img :src="marca.iconeUrl" alt="" />
+        <q-avatar size="32px" rounded>
+          <img :src="marca.icone" alt="" />
         </q-avatar>
-        <q-toolbar-title class="text-weight-bold text-primary">{{ marca.nomeApp }}</q-toolbar-title>
-        <q-btn flat no-caps color="primary" label="Entrar" :to="{ name: 'entrar' }" @click="destino.limpar()" />
+        <q-toolbar-title class="text-weight-bold text-primary">{{
+          marca.nomeApp
+        }}</q-toolbar-title>
+        <q-btn
+          flat
+          no-caps
+          color="primary"
+          label="Entrar"
+          :to="{ name: 'entrar' }"
+          @click="destino.limpar()"
+        />
       </q-toolbar>
     </q-header>
 
