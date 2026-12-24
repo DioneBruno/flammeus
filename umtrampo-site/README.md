@@ -29,5 +29,5 @@ docker push registry.owlcode.com.br/umtrampo-site:latest
 
 ## Botões
 
-Entrar, Pedir um serviço, Quero trabalhar e Ver todos os serviços levam todos para `URL_APP`
+Entrar e Quero trabalhar levam para `/entrar` dentro de `URL_APP`. Pedir um serviço e Ver todos os serviços levam para `URL_APP`
 (padrão `https://sistema.umtrampo.app/`).
