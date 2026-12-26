@@ -1,32 +1,14 @@
 <div align="center">
 
-# kehila · קהילה
-
-> **קהילה** — _congregação, comunidade, assembleia_  
-> Palavra de origem hebraica que descreve um povo reunido com propósito.
-
+# Flammeus
 ---
 
-**Kehila** é uma aplicação para gestão de igrejas e congregações,  
-pensada para simplificar o dia a dia de líderes e equipes administrativas.
+**Flammeus** é uma aplicação para váios ramos de atividades,
+Sistema sentral da empresa OwlCode
 
 </div>
 
 ---
-
-## Sobre o projeto
-
-Kehila nasceu com o objetivo de centralizar e facilitar a gestão de comunidades religiosas, oferecendo ferramentas que ajudam líderes a se concentrarem no que realmente importa: as pessoas.
-
-## Funcionalidades _(planejadas)_
-
-- [ ] Cadastro de membros
-- [ ] Gestão de células / grupos
-- [ ] Controle de presença
-- [ ] Comunicados e avisos
-- [ ] Gestão financeira / dízimos
-- [ ] Relatórios e dashboards
-- [ ] Incrições para eventos
 
 ## Módulo Imóveis _(status)_
 
