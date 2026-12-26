@@ -94,9 +94,11 @@ export default defineComponent({
     podeVincular: { type: Boolean, required: true },
     /** Muda quando pode haver mensagem nova. */
     versao: { type: Number, required: true },
+    /** A aba do quadro está aberta. */
+    visivel: { type: Boolean, required: true },
   },
-  emits: { vincular: (_p: { uuid: string; nome: string }) => true },
-  setup(props) {
+  emits: { vincular: (_p: { uuid: string; nome: string }) => true, naoLidas: (_total: number) => true },
+  setup(props, { emit }) {
     const $service = new ServicosService();
     const dados = ref<AtendimentosDoPedido | null>(null);
     const novos = ref<{ uuid: string; nome: string }[]>([]);
@@ -162,8 +164,8 @@ export default defineComponent({
         mensagens.value = [...mensagens.value, ...novas];
         await rolarParaOFim();
       }
-      // Com a aba do navegador escondida ninguém leu: fica como não lida até a pessoa voltar.
-      if (aba.naoLidas && !document.hidden && (await $service.marcarAtendimentoLido(props.pedidoUuid, aba.uuid))) await carregarLista();
+      // Com esta aba ou a do navegador escondida ninguém leu: fica como não lida até a pessoa voltar.
+      if (aba.naoLidas && props.visivel && !document.hidden && (await $service.marcarAtendimentoLido(props.pedidoUuid, aba.uuid))) await carregarLista();
     }
 
     async function anteriores() {
@@ -218,6 +220,18 @@ export default defineComponent({
       () => props.versao,
       () => void atualizar(),
     );
+    watch(
+      () => props.visivel,
+      (visivel) => {
+        if (!visivel) return;
+        void rolarParaOFim();
+        void atualizar();
+      },
+    );
+    watch(
+      () => abas.value.reduce((total, a) => total + a.naoLidas, 0),
+      (total) => emit("naoLidas", total),
+    );
 
     return { dados, abas, atual, aberta, mensagens, temMais, carregando, buscandoAnteriores, texto, enviando, escolhendo, caixa, anteriores, enviar, falarCom, formatarDataHora };
   },
@@ -226,6 +240,6 @@ export default defineComponent({
 
 <style scoped>
 .mensagens {
-  max-height: 360px;
+  max-height: 55vh;
 }
 </style>

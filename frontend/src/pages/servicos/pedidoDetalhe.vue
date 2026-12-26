@@ -10,7 +10,22 @@
       <q-badge v-if="pedido" :color="corDe(PEDIDO_STATUS, pedido.status)" :label="labelDe(PEDIDO_STATUS, pedido.status)" />
     </div>
 
-    <div v-if="pedido" class="row q-col-gutter-md">
+    <template v-if="pedido">
+      <q-tabs v-model="aba" dense outside-arrows no-caps align="left" class="text-grey-7" active-color="primary">
+        <q-tab name="pedido" label="Pedido" />
+        <q-tab name="prestadores" label="Prestadores" />
+        <q-tab name="atendimento">
+          <div class="row items-center no-wrap">
+            Atendimento da equipe
+            <q-badge v-if="naoLidas" color="negative" rounded class="q-ml-sm" :label="naoLidas" />
+          </div>
+        </q-tab>
+        <q-tab name="conversas" label="Conversas do cliente com prestadores" :alert="novidadeNasConversas ? 'negative' : false" />
+      </q-tabs>
+      <q-separator class="q-mb-md" />
+    </template>
+
+    <div v-if="pedido" v-show="aba === 'pedido'" class="row q-col-gutter-md">
       <div class="col-12 col-md-6">
         <q-card flat bordered>
           <q-card-section>
@@ -61,53 +76,6 @@
             <div v-if="pedido.canceladoEm">Cancelado em {{ formatarDataHora(pedido.canceladoEm) }}</div>
           </q-card-section>
         </q-card>
-        <q-card flat bordered>
-          <q-card-section>
-            <div class="row items-center q-mb-sm">
-              <div class="col text-subtitle1 text-weight-medium">Prestadores</div>
-              <q-btn
-                v-if="pedido.status === 'aberto'"
-                unelevated
-                no-caps
-                dense
-                color="primary"
-                icon="handshake"
-                label="Vincular prestador"
-                class="q-px-sm"
-                @click="escolhendo = true"
-              />
-            </div>
-            <div v-if="pedido.contratado" class="q-mb-sm">
-              <q-badge color="blue-6" label="Contratado" class="q-mr-sm" />
-              <router-link :to="{ name: 'servicos.prestadores.detalhe', params: { uuid: pedido.contratado.uuid } }">
-                {{ pedido.contratado.nome ?? "-" }}
-              </router-link>
-              <span class="text-caption text-grey-7"> {{ formatarTelefone(pedido.contratado.telefone) }}</span>
-            </div>
-            <div v-if="!pedido.interessados.length" class="text-grey-6">Nenhum prestador entrou em contato</div>
-            <div v-for="i in pedido.interessados" :key="i.uuid">
-              <router-link :to="{ name: 'servicos.prestadores.detalhe', params: { uuid: i.uuid } }">{{ i.nome ?? "-" }}</router-link>
-              <span class="text-caption text-grey-7"> · conversa {{ i.conversaStatus }}</span>
-            </div>
-          </q-card-section>
-        </q-card>
-      </div>
-      <div class="col-12 col-md-6">
-        <atendimento-pedido
-          :versao="versaoAtendimento"
-          :pedido-uuid="pedido.uuid"
-          :cliente-nome="pedido.cliente.nome"
-          :pode-vincular="pedido.status === 'aberto'"
-          @vincular="vincular"
-        />
-      </div>
-      <div class="col-12 col-md-6">
-        <conversas-pedido
-          :versao="versaoConversas"
-          :pedido-uuid="pedido.uuid"
-          :cliente-nome="pedido.cliente.nome"
-          :interessados="pedido.interessados"
-        />
       </div>
       <div v-if="midias.length" class="col-12">
         <q-card flat bordered>
@@ -125,6 +93,58 @@
       </div>
     </div>
 
+    <!-- Ficam montados com a aba fechada: guardam o rascunho e avisam na aba quando chega mensagem. -->
+    <template v-if="pedido">
+      <q-card v-show="aba === 'prestadores'" flat bordered>
+        <q-card-section>
+          <div class="row items-center q-mb-sm">
+            <div class="col text-subtitle1 text-weight-medium">Prestadores</div>
+            <q-btn
+              v-if="pedido.status === 'aberto'"
+              unelevated
+              no-caps
+              dense
+              color="primary"
+              icon="handshake"
+              label="Vincular prestador"
+              class="q-px-sm"
+              @click="escolhendo = true"
+            />
+          </div>
+          <div v-if="pedido.contratado" class="q-mb-sm">
+            <q-badge color="blue-6" label="Contratado" class="q-mr-sm" />
+            <router-link :to="{ name: 'servicos.prestadores.detalhe', params: { uuid: pedido.contratado.uuid } }">
+              {{ pedido.contratado.nome ?? "-" }}
+            </router-link>
+            <span class="text-caption text-grey-7"> {{ formatarTelefone(pedido.contratado.telefone) }}</span>
+          </div>
+          <div v-if="!pedido.interessados.length" class="text-grey-6">Nenhum prestador entrou em contato</div>
+          <div v-for="i in pedido.interessados" :key="i.uuid">
+            <router-link :to="{ name: 'servicos.prestadores.detalhe', params: { uuid: i.uuid } }">{{ i.nome ?? "-" }}</router-link>
+            <span class="text-caption text-grey-7"> · conversa {{ i.conversaStatus }}</span>
+          </div>
+        </q-card-section>
+      </q-card>
+      <atendimento-pedido
+        v-show="aba === 'atendimento'"
+        :visivel="aba === 'atendimento'"
+        :versao="versaoAtendimento"
+        :pedido-uuid="pedido.uuid"
+        :cliente-nome="pedido.cliente.nome"
+        :pode-vincular="pedido.status === 'aberto'"
+        @vincular="vincular"
+        @nao-lidas="naoLidas = $event"
+      />
+      <conversas-pedido
+        v-show="aba === 'conversas'"
+        :visivel="aba === 'conversas'"
+        :versao="versaoConversas"
+        :pedido-uuid="pedido.uuid"
+        :cliente-nome="pedido.cliente.nome"
+        :interessados="pedido.interessados"
+      />
+    </template>
+
     <escolher-prestador-dialog
       v-if="pedido"
       v-model="escolhendo"
@@ -138,7 +158,7 @@
 
 <script lang="ts">
 import { useQuasar } from "quasar";
-import { computed, defineComponent, onMounted, ref } from "vue";
+import { computed, defineComponent, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import AtendimentoPedido from "src/components/servicos/AtendimentoPedido.vue";
 import ConversasPedido from "src/components/servicos/ConversasPedido.vue";
@@ -167,6 +187,12 @@ export default defineComponent({
     // Mudam quando há algo novo: cada quadro busca de novo as próprias mensagens.
     const versaoAtendimento = ref(0);
     const versaoConversas = ref(0);
+    const aba = ref<"pedido" | "prestadores" | "atendimento" | "conversas">("pedido");
+    const naoLidas = ref(0);
+    const novidadeNasConversas = ref(false);
+    watch(aba, (atual) => {
+      if (atual === "conversas") novidadeNasConversas.value = false;
+    });
 
     const midias = computed(() =>
       (pedido.value?.arquivos ?? []).filter((a) => urls.value[a.uuid]).map((a) => ({ ...a, url: urls.value[a.uuid] })),
@@ -216,9 +242,13 @@ export default defineComponent({
 
     useMensagensDoPedido($route.params.uuid as string, {
       aoReceber: (m) => {
-        if ("atendimentoUuid" in m) versaoAtendimento.value++;
+        if ("atendimentoUuid" in m) {
+          versaoAtendimento.value++;
+          return;
+        }
+        if (aba.value !== "conversas") novidadeNasConversas.value = true;
         // Prestador novo no pedido: muda a lista de interessados e o que a equipe pode fazer.
-        else if (pedido.value?.interessados.some((i) => i.conversaUuid === m.conversaUuid)) versaoConversas.value++;
+        if (pedido.value?.interessados.some((i) => i.conversaUuid === m.conversaUuid)) versaoConversas.value++;
         else void atualizarTudo();
       },
       aoAtualizar: () => void atualizarTudo(),
@@ -251,7 +281,7 @@ export default defineComponent({
       urls.value = Object.fromEntries(lista.map((u) => [u.uuid, u.url]));
     });
 
-    return { pedido, versaoAtendimento, versaoConversas, escolhendo, vincular, midias, enderecoEmLinha, linkMapa, linkChegada, linkRota, formatarKm, PEDIDO_STATUS, corDe, labelDe, formatarDataHora, formatarTelefone };
+    return { pedido, aba, naoLidas, novidadeNasConversas, versaoAtendimento, versaoConversas, escolhendo, vincular, midias, enderecoEmLinha, linkMapa, linkChegada, linkRota, formatarKm, PEDIDO_STATUS, corDe, labelDe, formatarDataHora, formatarTelefone };
   },
 });
 </script>

@@ -57,6 +57,8 @@ export default defineComponent({
     interessados: { type: Array as PropType<Interessado[]>, required: true },
     /** Muda quando pode haver mensagem nova. */
     versao: { type: Number, required: true },
+    /** A aba do quadro está aberta. */
+    visivel: { type: Boolean, required: true },
   },
   setup(props) {
     const $service = new ServicosService();
@@ -133,6 +135,12 @@ export default defineComponent({
       },
     );
 
+    // Escondida, a lista não tem altura para rolar.
+    watch(
+      () => props.visivel,
+      (visivel) => visivel && void rolarParaOFim(),
+    );
+
     return { aberta, mensagens, temMais, carregando, buscandoAnteriores, urls, caixa, prestadorNome, anteriores, formatarDataHora };
   },
 });
@@ -140,6 +148,6 @@ export default defineComponent({
 
 <style scoped>
 .mensagens {
-  max-height: 420px;
+  max-height: 55vh;
 }
 </style>
