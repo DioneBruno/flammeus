@@ -46,6 +46,9 @@
         <q-spinner color="primary" size="32px" />
       </div>
       <template v-else>
+        <div class="text-center text-caption text-grey-7 q-px-md">
+          A equipe pode ver esta conversa para ajudar no atendimento.
+        </div>
         <div v-if="temMais" class="text-center">
           <q-btn
             flat

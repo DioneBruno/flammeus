@@ -112,6 +112,14 @@ import {
   MarcarLidasUsecase,
 } from "src/@modules/servicos/conversas/conversas.usecases";
 
+import { AppAtendimentosController } from "./appAtendimentos.controller";
+import { PainelAtendimentosController } from "./painelAtendimentos.controller";
+import { AtendimentosRepository } from "src/@modules/servicos/atendimentos/atendimentos.repository";
+import { AppAtendimentosUsecase, PainelAtendimentosUsecase } from "src/@modules/servicos/atendimentos/atendimentos.usecases";
+import { NotificarAtendimento } from "src/@modules/servicos/atendimentos/notificarAtendimento";
+import { PainelConversasUsecase } from "src/@modules/servicos/conversas/painelConversas.usecase";
+import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincularPrestador.usecase";
+
 @Module({
   controllers: [
     PublicoController,
@@ -119,11 +127,13 @@ import {
     PainelCadastrosController,
     PainelPrestadoresController,
     PainelOperacaoController,
+    PainelAtendimentosController,
     AppPessoasController,
     AppPrestadorController,
     AppArquivosController,
     AppPedidosController,
     AppConversasController,
+    AppAtendimentosController,
   ],
   providers: [
     ServicosCron,
@@ -153,6 +163,15 @@ import {
       provide: MarcarLidasUsecase,
       useFactory: (r: ConversasRepository, n: ServicosNotificador) => new MarcarLidasUsecase(r, n),
       inject: [ConversasRepository, "ServicosNotificador"],
+    },
+    { provide: PainelConversasUsecase, useFactory: (r: ConversasRepository) => new PainelConversasUsecase(r), inject: [ConversasRepository] },
+    { provide: AtendimentosRepository, useFactory: (hub: ConnectionHub) => new AtendimentosRepository(hub), inject: [ConnectionHub] },
+    { provide: AppAtendimentosUsecase, useFactory: (r: AtendimentosRepository) => new AppAtendimentosUsecase(r), inject: [AtendimentosRepository] },
+    {
+      provide: PainelAtendimentosUsecase,
+      useFactory: (r: AtendimentosRepository, hub: ConnectionHub, config: ConfigServicos, n: ServicosNotificador) =>
+        new PainelAtendimentosUsecase(r, new NotificarAtendimento(hub, n, new EnviarEmailUsecase(new EnviarEmailRepository(hub)), config)),
+      inject: [AtendimentosRepository, ConnectionHub, ConfigServicos, "ServicosNotificador"],
     },
     { provide: AvisosRepository, useFactory: (hub: ConnectionHub) => new AvisosRepository(hub), inject: [ConnectionHub] },
     {
@@ -191,7 +210,7 @@ import {
       inject: [PedidosRepository, "ServicosNotificador"],
     },
     { provide: ContatoPedidoUsecase, useFactory: (r: PedidosRepository) => new ContatoPedidoUsecase(r), inject: [PedidosRepository] },
-    ...[ContratarPrestadorUsecase, FinalizarServicoUsecase].map((Usecase) => ({
+    ...[ContratarPrestadorUsecase, FinalizarServicoUsecase, VincularPrestadorUsecase].map((Usecase) => ({
       provide: Usecase,
       useFactory: (r: PedidosRepository, n: ServicosNotificador, a: ServicosAvisosPessoa) => new Usecase(r, n, a),
       inject: [PedidosRepository, "ServicosNotificador", ServicosAvisosPessoa],
@@ -335,8 +354,8 @@ import {
 export class ServicosModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(DominioMiddleware, ModuloServicosMiddleware).forRoutes(PublicoController);
-    consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloServicosMiddleware).forRoutes(PainelCadastrosController, PainelPrestadoresController, PainelOperacaoController);
+    consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloServicosMiddleware).forRoutes(PainelCadastrosController, PainelPrestadoresController, PainelOperacaoController, PainelAtendimentosController);
     // Externo permitido: sem InternoMiddleware.
-    consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController, AppConversasController);
+    consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController, AppConversasController, AppAtendimentosController);
   }
 }

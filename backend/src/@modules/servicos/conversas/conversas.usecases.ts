@@ -11,8 +11,19 @@ export const MSG_TEXTO_OBRIGATORIO = "Escreva a mensagem";
 export const MSG_TEXTO_LONGO = `A mensagem pode ter no máximo ${TEXTO_MAX} caracteres`;
 export const MSG_MENSAGEM_VAZIA = "Escreva uma mensagem ou envie um arquivo";
 
+/** Uuid da mensagem de referência da paginação; null na primeira página, 400 se inválido. */
+export function cursorDe(antesDe: unknown): string | null {
+  if (antesDe === undefined || antesDe === "") return null;
+  if (typeof antesDe !== "string") throw new ApiError(MSG_ANTES_DE_INVALIDO, 400);
+  try {
+    return garantirUuid(antesDe, MSG_ANTES_DE_INVALIDO);
+  } catch {
+    throw new ApiError(MSG_ANTES_DE_INVALIDO, 400);
+  }
+}
+
 /** Texto opcional: null se vazio; 400 se não for texto ou passar do limite. */
-function textoOpcional(valor: unknown): string | null {
+export function textoOpcional(valor: unknown): string | null {
   if (valor === undefined || valor === null) return null;
   if (typeof valor !== "string") throw new ApiError(MSG_TEXTO_OBRIGATORIO, 400);
   const texto = valor.trim();
@@ -65,16 +76,7 @@ export class ListarMensagensUsecase {
   /** `antesDe`: uuid de uma mensagem; devolve até 50 anteriores a ela (ou as últimas 50), em ordem cronológica. */
   async execute(companyUuid: string, pessoaUuid: string, conversaUuid: string, antesDe?: unknown) {
     const conversa = await conversaDoParticipante(this.repository, companyUuid, pessoaUuid, conversaUuid);
-    let cursor: string | null = null;
-    if (antesDe !== undefined && antesDe !== "") {
-      if (typeof antesDe !== "string") throw new ApiError(MSG_ANTES_DE_INVALIDO, 400);
-      try {
-        cursor = garantirUuid(antesDe, MSG_ANTES_DE_INVALIDO);
-      } catch {
-        throw new ApiError(MSG_ANTES_DE_INVALIDO, 400);
-      }
-    }
-    const { mensagens, temMais } = await this.repository.mensagens(companyUuid, conversa.uuid, pessoaUuid, cursor);
+    const { mensagens, temMais } = await this.repository.mensagens(companyUuid, conversa.uuid, pessoaUuid, cursorDe(antesDe));
     return { mensagens: mensagens.reverse(), temMais };
   }
 }

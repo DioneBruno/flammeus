@@ -41,7 +41,8 @@ export class PainelPedidosRepository {
         WHERE ${where}`;
     const [{ total }] = await this.hub.database!.query(`SELECT count(*)::int AS total ${base}`, valores);
     const linhas = await this.hub.database!.query(
-      `SELECT p.uuid, p.titulo, p.status, p.cidade, p.uf, p.cidade_ibge, p.created_at, c.nome AS categoria_nome, p.servico_uuid, s.nome AS servico_nome, cl.nome AS cliente_nome
+      `SELECT p.uuid, p.titulo, p.status, p.cidade, p.uf, p.cidade_ibge, p.created_at, c.nome AS categoria_nome, p.servico_uuid, s.nome AS servico_nome, cl.nome AS cliente_nome,
+              p.status = 'aberto' AND NOT EXISTS (SELECT 1 FROM servico_conversas cv WHERE cv.pedido_uuid = p.uuid AND cv.company_uuid = p.company_uuid AND cv.deleted_at IS NULL) AS sem_interessados
          ${base} ORDER BY p.created_at DESC, p.uuid DESC LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
       [...valores, f.porPagina, (f.pagina - 1) * f.porPagina],
     );
@@ -58,11 +59,13 @@ export class PainelPedidosRepository {
         uf: l.uf,
         cidadeIbge: l.cidade_ibge,
         criadoEm: l.created_at,
+        /** Aberto e sem conversa com prestador: a equipe pode entrar em contato. */
+        semInteressados: l.sem_interessados as boolean,
       })),
     };
   }
 
-  /** Pedido completo para a equipe. Nunca carrega mensagens: o chat é privado entre cliente e prestador. */
+  /** Pedido completo para a equipe. As mensagens ficam em rotas próprias (`PainelConversasUsecase`). */
   async detalhe(companyUuid: string, uuid: string) {
     const db = this.hub.database!;
     const [p] = await db.query(
@@ -84,7 +87,7 @@ export class PainelPedidosRepository {
       [companyUuid, uuid],
     );
     const interessados = await db.query(
-      `SELECT cv.prestador_uuid AS uuid, pe.nome, cv.status AS conversa_status
+      `SELECT cv.uuid AS conversa_uuid, cv.prestador_uuid AS uuid, pe.nome, cv.status AS conversa_status
          FROM servico_conversas cv
          LEFT JOIN servico_prestadores pr ON pr.uuid = cv.prestador_uuid AND pr.company_uuid = cv.company_uuid AND pr.deleted_at IS NULL
          LEFT JOIN servico_pessoas pe ON pe.uuid = pr.pessoa_uuid AND pe.company_uuid = cv.company_uuid AND pe.deleted_at IS NULL
@@ -120,7 +123,8 @@ export class PainelPedidosRepository {
       expiraEm: p.expira_em,
       contratado: p.prestador_contratado_uuid ? { uuid: p.prestador_contratado_uuid, nome: p.contratado_nome ?? null, telefone: p.contratado_telefone ?? null } : null,
       arquivos: arquivos.map((a: any) => ({ uuid: a.uuid, midia: a.midia as MidiaTipo, duracaoSegundos: a.duracao_segundos })),
-      interessados: interessados.map((i: any) => ({ uuid: i.uuid, nome: i.nome ?? null, conversaStatus: i.conversa_status })),
+      semInteressados: p.status === "aberto" && !interessados.length,
+      interessados: interessados.map((i: any) => ({ uuid: i.uuid, nome: i.nome ?? null, conversaUuid: i.conversa_uuid, conversaStatus: i.conversa_status })),
     };
   }
 }

@@ -1,4 +1,4 @@
-export type EventoServicos = "mensagem:nova" | "conversa:atualizada" | "pedido:atualizado" | "pedido:liberado";
+export type EventoServicos = "mensagem:nova" | "conversa:atualizada" | "pedido:atualizado" | "pedido:liberado" | "atendimento:mensagem";
 
 /** Avisa quem está com o app aberto. O REST é a fonte da verdade; o evento só diz que algo mudou. */
 export interface ServicosNotificador {

@@ -22,15 +22,15 @@
       </div>
 
       <q-list v-else separator bordered class="bg-white rounded-borders">
-        <q-item v-for="c in visiveis" :key="c.uuid" clickable :to="{ name: 'conversa', params: { uuid: c.uuid } }">
+        <q-item v-for="c in visiveis" :key="c.uuid" clickable :to="{ name: c.rota, params: { uuid: c.uuid } }">
           <q-item-section avatar>
             <q-avatar color="grey-3" text-color="grey-8">
-              <img v-if="c.outro.fotoUrl" :src="c.outro.fotoUrl" alt="" />
-              <q-icon v-else name="person" />
+              <img v-if="c.fotoUrl" :src="c.fotoUrl" alt="" />
+              <q-icon v-else :name="c.rota === 'atendimento' ? 'support_agent' : 'person'" />
             </q-avatar>
           </q-item-section>
           <q-item-section>
-            <q-item-label :class="{ 'text-weight-bold': c.naoLidas }">{{ c.outro.nome }}</q-item-label>
+            <q-item-label :class="{ 'text-weight-bold': c.naoLidas }">{{ c.nome }}</q-item-label>
             <q-item-label caption lines="1">{{ c.pedido.titulo }}</q-item-label>
             <q-item-label caption lines="1" :class="{ 'text-weight-bold text-dark': c.naoLidas }">{{ previa(c) }}</q-item-label>
           </q-item-section>
@@ -47,29 +47,44 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { atendimentoHttp } from "src/@modules/servicos/atendimento.http";
 import { conversaHttp } from "src/@modules/servicos/conversa.http";
-import type { ConversaResumo } from "src/@modules/servicos/conversa.http";
 import { aoVivo } from "src/@modules/servicos/aoVivo";
 import { formatarDataHora } from "src/@modules/servicos/formatar";
 import { statusPedido } from "src/@modules/servicos/status";
+import { useMarcaStore } from "src/stores/marca";
 
-const conversas = ref<ConversaResumo[]>([]);
+/** Linha da lista: conversa com cliente/prestador ou com a equipe da empresa. */
+interface Linha {
+  uuid: string;
+  rota: "conversa" | "atendimento";
+  nome: string;
+  fotoUrl: string | null;
+  pedido: { titulo: string; status: string };
+  ultimaMensagem: { texto: string | null; temArquivo: boolean; minha: boolean; criadoEm: string } | null;
+  naoLidas: number;
+  status: "ativa" | "somente_leitura";
+}
+
+const marca = useMarcaStore();
+const conversas = ref<Linha[]>([]);
 const carregando = ref(true);
 const aba = ref<"andamento" | "arquivadas">("andamento");
 
 /** Em andamento: ainda dá para escrever e o pedido está aberto ou contratado. O resto é histórico. */
-function arquivada(c: ConversaResumo): boolean {
+function arquivada(c: Linha): boolean {
   return c.status === "somente_leitura" || !["aberto", "contratado"].includes(c.pedido.status);
 }
 
 /** Somente leitura sem cancelamento nem expiração: o cliente contratou outro prestador, e o status do pedido não diz respeito a esta conversa. */
-function motivo(c: ConversaResumo): string {
+function motivo(c: Linha): string {
+  if (c.rota === "atendimento") return statusPedido(c.pedido.status).texto;
   const contratouOutro = c.status === "somente_leitura" && !["cancelado", "expirado"].includes(c.pedido.status);
   return contratouOutro ? "Encerrada" : statusPedido(c.pedido.status).texto;
 }
 
 const abas = computed(() => {
-  const montar = (nome: "andamento" | "arquivadas", rotulo: string, lista: ConversaResumo[]) => ({
+  const montar = (nome: "andamento" | "arquivadas", rotulo: string, lista: Linha[]) => ({
     nome,
     rotulo,
     lista,
@@ -84,7 +99,20 @@ const visiveis = computed(() => abas.value.find((a) => a.nome === aba.value)?.li
 
 async function carregar() {
   try {
-    conversas.value = await conversaHttp.listar(!carregando.value);
+    const silencioso = !carregando.value;
+    const [comPessoas, comEquipe] = await Promise.all([conversaHttp.listar(silencioso), atendimentoHttp.listar(silencioso)]);
+    const linhas: Linha[] = [
+      ...comPessoas.map((c) => ({ ...c, rota: "conversa" as const, nome: c.outro.nome, fotoUrl: c.outro.fotoUrl })),
+      ...comEquipe.map((a) => ({
+        ...a,
+        rota: "atendimento" as const,
+        nome: marca.nomeApp,
+        fotoUrl: marca.iconeUrl,
+        ultimaMensagem: { ...a.ultimaMensagem, temArquivo: false },
+      })),
+    ];
+    const quando = (l: Linha) => (l.ultimaMensagem ? new Date(l.ultimaMensagem.criadoEm).getTime() : 0);
+    conversas.value = linhas.sort((a, b) => quando(b) - quando(a));
   } catch {
     // o erro já foi mostrado
   } finally {
@@ -92,7 +120,7 @@ async function carregar() {
   }
 }
 
-function previa(c: ConversaResumo): string {
+function previa(c: Linha): string {
   const m = c.ultimaMensagem;
   if (!m) return "Sem mensagens";
   const texto = m.texto || (m.temArquivo ? "Anexo" : "");
@@ -100,5 +128,5 @@ function previa(c: ConversaResumo): string {
 }
 
 onMounted(carregar);
-aoVivo(["mensagem:nova", "conversa:atualizada", "pedido:atualizado"], () => void carregar());
+aoVivo(["mensagem:nova", "atendimento:mensagem", "conversa:atualizada", "pedido:atualizado"], () => void carregar());
 </script>

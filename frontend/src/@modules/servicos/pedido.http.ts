@@ -13,6 +13,8 @@ export type PedidoResumo = {
   uf: string;
   cidadeIbge: string;
   criadoEm: string;
+  /** Aberto e sem conversa com prestador. */
+  semInteressados: boolean;
 };
 
 export type PedidoDetalhe = {
@@ -48,8 +50,45 @@ export type PedidoDetalhe = {
   expiraEm: string | null;
   contratado: { uuid: string; nome: string | null; telefone: string | null } | null;
   arquivos: { uuid: string; midia: "foto" | "video" | "audio"; duracaoSegundos: number | null }[];
-  interessados: { uuid: string; nome: string | null; conversaStatus: string }[];
+  semInteressados: boolean;
+  interessados: Interessado[];
 };
+
+export type Interessado = { uuid: string; nome: string | null; conversaUuid: string; conversaStatus: string };
+
+export type PrestadorDisponivel = { uuid: string; nome: string; telefone: string | null; notaMedia: number | null };
+
+export type Atendimento = {
+  uuid: string;
+  papel: "cliente" | "prestador";
+  nome: string;
+  prestadorUuid: string | null;
+  naoLidas: number;
+};
+
+export type AtendimentosDoPedido = { podeIniciar: boolean; podeEscrever: boolean; atendimentos: Atendimento[] };
+
+export type MensagemAtendimento = {
+  uuid: string;
+  daEquipe: boolean;
+  autorNome: string | null;
+  texto: string;
+  lidaEm: string | null;
+  criadoEm: string;
+};
+
+export type MensagemConversa = {
+  uuid: string;
+  autor: "cliente" | "prestador" | "sistema";
+  texto: string | null;
+  arquivo: { uuid: string; midia: "foto" | "video" | "audio"; duracaoSegundos: number | null } | null;
+  lidaEm: string | null;
+  criadoEm: string;
+};
+
+export type Pagina<T> = { mensagens: T[]; temMais: boolean };
+
+export type DestinoAtendimento = { papel: "cliente" } | { papel: "prestador"; prestadorUuid: string };
 
 export type ListarPedidosFiltro = {
   status?: PedidoStatus | undefined;
@@ -62,6 +101,8 @@ export type ListarPedidosFiltro = {
   porPagina?: number;
 };
 
+const cursor = (antesDe?: string) => (antesDe ? `?antesDe=${encodeURIComponent(antesDe)}` : "");
+
 export class PedidoHttp {
   constructor(readonly http: HttpClient) {}
 
@@ -73,6 +114,38 @@ export class PedidoHttp {
 
   async buscar(uuid: string): Promise<{ data: PedidoDetalhe }> {
     return this.http.get(`servicos/painel/pedidos/${uuid}`);
+  }
+
+  async prestadoresDisponiveis(uuid: string, busca: string): Promise<{ data: PrestadorDisponivel[] }> {
+    return this.http.get(`servicos/painel/pedidos/${uuid}/prestadores-disponiveis?${new URLSearchParams({ busca }).toString()}`);
+  }
+
+  async vincular(uuid: string, prestadorUuid: string): Promise<{ data: { status: PedidoStatus } }> {
+    return this.http.post(`servicos/painel/pedidos/${uuid}/vincular`, { prestadorUuid });
+  }
+
+  async mensagensDaConversa(uuid: string, conversaUuid: string, antesDe?: string): Promise<{ data: Pagina<MensagemConversa> }> {
+    return this.http.get(`servicos/painel/pedidos/${uuid}/conversas/${conversaUuid}/mensagens${cursor(antesDe)}`);
+  }
+
+  async atendimentos(uuid: string): Promise<{ data: AtendimentosDoPedido }> {
+    return this.http.get(`servicos/painel/pedidos/${uuid}/atendimentos`);
+  }
+
+  async iniciarAtendimento(uuid: string, para: DestinoAtendimento, texto: string): Promise<{ data: { atendimentoUuid: string } }> {
+    return this.http.post(`servicos/painel/pedidos/${uuid}/atendimentos`, { ...para, texto });
+  }
+
+  async mensagensDoAtendimento(uuid: string, atendimentoUuid: string, antesDe?: string): Promise<{ data: Pagina<MensagemAtendimento> }> {
+    return this.http.get(`servicos/painel/pedidos/${uuid}/atendimentos/${atendimentoUuid}/mensagens${cursor(antesDe)}`);
+  }
+
+  async enviarNoAtendimento(uuid: string, atendimentoUuid: string, texto: string): Promise<{ data: { uuid: string } }> {
+    return this.http.post(`servicos/painel/pedidos/${uuid}/atendimentos/${atendimentoUuid}/mensagens`, { texto });
+  }
+
+  async marcarAtendimentoLido(uuid: string, atendimentoUuid: string): Promise<{ data: { marcadas: number } }> {
+    return this.http.post(`servicos/painel/pedidos/${uuid}/atendimentos/${atendimentoUuid}/lidas`, {});
   }
 
   async urlArquivo(uuid: string): Promise<{ url: string }> {

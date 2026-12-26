@@ -20,6 +20,7 @@ const routes: RouteRecordRaw[] = [
       },
       { path: "conversas", name: "conversas", component: () => import("pages/conversas.vue") },
       { path: "conversas/:uuid", name: "conversa", meta: { semAbas: true }, component: () => import("pages/conversa.vue"), props: true },
+      { path: "atendimentos/:uuid", name: "atendimento", meta: { semAbas: true }, component: () => import("pages/atendimento.vue"), props: true },
       { path: "trabalhos", name: "trabalhos", component: () => import("pages/prestador/trabalhos.vue") },
       { path: "prestador/perfil", name: "queroTrabalhar", meta: { semAbas: true }, component: () => import("pages/prestador/queroTrabalhar.vue") },
       { path: "prestador/pedidos/:uuid", name: "prestador-pedido", meta: { semAbas: true }, component: () => import("pages/prestador/pedidoDisponivel.vue"), props: true },

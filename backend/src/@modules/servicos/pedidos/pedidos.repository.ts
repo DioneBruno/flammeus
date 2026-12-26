@@ -3,9 +3,9 @@ import { ApiError } from "src/@modules/shared/apiError";
 import { ArvoreRepository, ServicoVisivel } from "../arvore/arvore.repository";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { MidiaTipo, PedidoStatus } from "../shared/servicos.tipos";
-import { gerarAvisos } from "./elegiveis";
+import { PRESTADORES_DO_PEDIDO, gerarAvisos, pessoaDoPrestadorDoPedido } from "./elegiveis";
 import { PedidoEntity } from "./pedido.entity";
-import { travarPedido } from "./travarPedido";
+import { PedidoTravado, travarPedido } from "./travarPedido";
 
 export const DIAS_PARA_EXPIRAR = 30;
 
@@ -97,6 +97,7 @@ export type ContatoPedido = {
 };
 
 export const MSG_CONTRATADO = "Prestador contratado! Agora vocês podem ver o contato um do outro.";
+export const MSG_VINCULADO = "A equipe indicou o prestador para este serviço. Agora vocês podem conversar e ver o contato um do outro.";
 export const MSG_OUTRO_PRESTADOR = "O cliente fechou com outro prestador";
 export const MSG_ARQUIVO_INVALIDO = "Arquivo inválido";
 export const MSG_PEDIDO_SEM_CONTEUDO = "Conte o que precisa por texto, áudio ou foto";
@@ -432,42 +433,85 @@ export class PedidosRepository {
   async contratar(companyUuid: string, clienteUuid: string, uuid: string, prestadorUuid: string, agora: Date): Promise<Contratacao> {
     return this.hub.database!.transaction(async (m) => {
       const pedido = await travarPedido(m, companyUuid, uuid, { cliente: clienteUuid });
-      const novoStatus = pedido.entidade.transicionar("contratar", agora);
-      const conversas = await m.query(
-        `SELECT cv.uuid, cv.prestador_uuid, pr.pessoa_uuid, pr.status AS prestador_status
-           FROM servico_conversas cv JOIN servico_prestadores pr ON pr.uuid = cv.prestador_uuid AND pr.company_uuid = cv.company_uuid
-          WHERE cv.pedido_uuid = $1 AND cv.company_uuid = $2 AND cv.deleted_at IS NULL`,
-        [uuid, companyUuid],
-      );
-      const escolhida = conversas.find((c: any) => c.prestador_uuid === prestadorUuid);
-      if (!escolhida) throw new ApiError("Converse com o prestador antes de contratar", 400);
-      if (escolhida.prestador_status !== "aprovado") throw new ApiError("Prestador indisponível", 409);
-
-      await m.query(
-        `UPDATE servico_pedidos SET status = $3, prestador_contratado_uuid = $4, contratado_em = now(), updated_at = now()
-          WHERE uuid = $1 AND company_uuid = $2`,
-        [uuid, companyUuid, novoStatus, prestadorUuid],
-      );
-      await m.query(
-        `UPDATE servico_conversas SET status = 'somente_leitura', ultima_mensagem_em = now(), updated_at = now()
-          WHERE pedido_uuid = $1 AND company_uuid = $2 AND uuid <> $3 AND deleted_at IS NULL`,
-        [uuid, companyUuid, escolhida.uuid],
-      );
-      for (const c of conversas) {
-        const texto = c.uuid === escolhida.uuid ? MSG_CONTRATADO : MSG_OUTRO_PRESTADOR;
-        await m.query(
-          `INSERT INTO servico_mensagens (uuid, company_uuid, conversa_uuid, autor_pessoa_uuid, texto, sistema) VALUES ($1, $2, $3, $4, $5, true)`,
-          [randomUUID(), companyUuid, c.uuid, clienteUuid, texto],
-        );
-      }
-      await m.query(`UPDATE servico_conversas SET ultima_mensagem_em = now() WHERE uuid = $1 AND company_uuid = $2`, [escolhida.uuid, companyUuid]);
-      return {
-        titulo: pedido.titulo,
-        status: novoStatus,
-        contratadoPessoaUuid: escolhida.pessoa_uuid,
-        prestadoresPessoaUuids: conversas.map((c: any) => c.pessoa_uuid),
-      };
+      return this.fecharComPrestador(m, companyUuid, pedido, prestadorUuid, agora, null);
     });
+  }
+
+  /**
+   * A equipe fecha o pedido com um prestador que atende o serviço e a cidade, mesmo sem conversa anterior: a conversa dele com o
+   * cliente nasce aqui. Mesma trava da contratação pelo cliente: se os dois agirem juntos, só um passa.
+   */
+  async vincular(companyUuid: string, usuarioUuid: string, uuid: string, prestadorUuid: string, agora: Date): Promise<Contratacao & { clienteUuid: string }> {
+    return this.hub.database!.transaction(async (m) => {
+      const pedido = await travarPedido(m, companyUuid, uuid, { equipe: true });
+      pedido.entidade.transicionar("contratar", agora);
+      await pessoaDoPrestadorDoPedido(m, companyUuid, uuid, prestadorUuid);
+      await m.query(
+        `INSERT INTO servico_conversas (uuid, company_uuid, pedido_uuid, prestador_uuid, status) VALUES ($1, $2, $3, $4, 'ativa')
+         ON CONFLICT (pedido_uuid, prestador_uuid) WHERE deleted_at IS NULL DO NOTHING`,
+        [randomUUID(), companyUuid, uuid, prestadorUuid],
+      );
+      const contratacao = await this.fecharComPrestador(m, companyUuid, pedido, prestadorUuid, agora, usuarioUuid);
+      return { ...contratacao, clienteUuid: pedido.clienteUuid };
+    });
+  }
+
+  /** Prestadores que a equipe pode vincular; null se o pedido não existir. */
+  async prestadoresDisponiveis(companyUuid: string, uuid: string, busca: string) {
+    const db = this.hub.database!;
+    const [pedido] = await db.query(`SELECT 1 FROM servico_pedidos WHERE uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL`, [uuid, companyUuid]);
+    if (!pedido) return null;
+    const linhas = await db.query(
+      `SELECT pr.uuid, pe.nome, pe.telefone, pr.nota_media ${PRESTADORES_DO_PEDIDO}
+          AND strpos(lower(pe.nome), lower($3)) > 0
+        ORDER BY pe.nome, pr.uuid LIMIT 50`,
+      [companyUuid, uuid, busca],
+    );
+    return linhas.map((l: any) => ({
+      uuid: l.uuid as string,
+      nome: l.nome as string,
+      telefone: l.telefone as string | null,
+      notaMedia: l.nota_media === null ? null : Number(l.nota_media),
+    }));
+  }
+
+  /** Dentro da transação, com o pedido travado: contrata, deixa as outras conversas em somente leitura e registra nas conversas. */
+  private async fecharComPrestador(m: any, companyUuid: string, pedido: PedidoTravado, prestadorUuid: string, agora: Date, usuarioUuid: string | null): Promise<Contratacao> {
+    const novoStatus = pedido.entidade.transicionar("contratar", agora);
+    const conversas = await m.query(
+      `SELECT cv.uuid, cv.prestador_uuid, pr.pessoa_uuid, pr.status AS prestador_status
+         FROM servico_conversas cv JOIN servico_prestadores pr ON pr.uuid = cv.prestador_uuid AND pr.company_uuid = cv.company_uuid
+        WHERE cv.pedido_uuid = $1 AND cv.company_uuid = $2 AND cv.deleted_at IS NULL`,
+      [pedido.uuid, companyUuid],
+    );
+    const escolhida = conversas.find((c: any) => c.prestador_uuid === prestadorUuid);
+    if (!escolhida) throw new ApiError("Converse com o prestador antes de contratar", 400);
+    if (escolhida.prestador_status !== "aprovado") throw new ApiError("Prestador indisponível", 409);
+
+    await m.query(
+      `UPDATE servico_pedidos SET status = $3, prestador_contratado_uuid = $4, contratado_em = now(), vinculado_por_uuid = $5, updated_at = now()
+        WHERE uuid = $1 AND company_uuid = $2`,
+      [pedido.uuid, companyUuid, novoStatus, prestadorUuid, usuarioUuid],
+    );
+    await m.query(
+      `UPDATE servico_conversas SET status = 'somente_leitura', ultima_mensagem_em = now(), updated_at = now()
+        WHERE pedido_uuid = $1 AND company_uuid = $2 AND uuid <> $3 AND deleted_at IS NULL`,
+      [pedido.uuid, companyUuid, escolhida.uuid],
+    );
+    for (const c of conversas) {
+      const texto = c.uuid === escolhida.uuid ? (usuarioUuid ? MSG_VINCULADO : MSG_CONTRATADO) : MSG_OUTRO_PRESTADOR;
+      await m.query(
+        `INSERT INTO servico_mensagens (uuid, company_uuid, conversa_uuid, autor_pessoa_uuid, texto, sistema) VALUES ($1, $2, $3, $4, $5, true)`,
+        [randomUUID(), companyUuid, c.uuid, pedido.clienteUuid, texto],
+      );
+    }
+    await m.query(`UPDATE servico_conversas SET ultima_mensagem_em = now() WHERE uuid = $1 AND company_uuid = $2`, [escolhida.uuid, companyUuid]);
+    return {
+      titulo: pedido.titulo,
+      status: novoStatus,
+      contratadoPessoaUuid: escolhida.pessoa_uuid,
+      prestadoresPessoaUuids: conversas.map((c: any) => c.pessoa_uuid),
+    };
   }
 
   /** Só o prestador contratado, só `contratado`. */

@@ -4,8 +4,9 @@
       <q-btn flat round dense icon="arrow_back" :to="{ name: 'servicos.pedidos' }" class="q-mr-sm" />
       <div class="col">
         <p class="text-h5 text-weight-bold q-ma-none text-primary">{{ pedido?.titulo ?? "Pedido" }}</p>
-        <p class="text-caption text-grey-6 q-ma-none">Detalhe do pedido (a conversa é privada entre cliente e prestador)</p>
+        <p class="text-caption text-grey-6 q-ma-none">Detalhe do pedido, conversas e vínculo do prestador</p>
       </div>
+      <q-badge v-if="pedido?.semInteressados" color="orange-8" label="Nenhum interessado" class="q-mr-sm" />
       <q-badge v-if="pedido" :color="corDe(PEDIDO_STATUS, pedido.status)" :label="labelDe(PEDIDO_STATUS, pedido.status)" />
     </div>
 
@@ -62,7 +63,20 @@
         </q-card>
         <q-card flat bordered>
           <q-card-section>
-            <div class="text-subtitle1 text-weight-medium q-mb-sm">Prestadores</div>
+            <div class="row items-center q-mb-sm">
+              <div class="col text-subtitle1 text-weight-medium">Prestadores</div>
+              <q-btn
+                v-if="pedido.status === 'aberto'"
+                unelevated
+                no-caps
+                dense
+                color="primary"
+                icon="handshake"
+                label="Vincular prestador"
+                class="q-px-sm"
+                @click="escolhendo = true"
+              />
+            </div>
             <div v-if="pedido.contratado" class="q-mb-sm">
               <q-badge color="blue-6" label="Contratado" class="q-mr-sm" />
               <router-link :to="{ name: 'servicos.prestadores.detalhe', params: { uuid: pedido.contratado.uuid } }">
@@ -77,6 +91,23 @@
             </div>
           </q-card-section>
         </q-card>
+      </div>
+      <div class="col-12 col-md-6">
+        <atendimento-pedido
+          :key="`atendimento-${pedido.status}`"
+          :pedido-uuid="pedido.uuid"
+          :cliente-nome="pedido.cliente.nome"
+          :pode-vincular="pedido.status === 'aberto'"
+          @vincular="vincular"
+        />
+      </div>
+      <div class="col-12 col-md-6">
+        <conversas-pedido
+          :key="`conversas-${pedido.status}`"
+          :pedido-uuid="pedido.uuid"
+          :cliente-nome="pedido.cliente.nome"
+          :interessados="pedido.interessados"
+        />
       </div>
       <div v-if="midias.length" class="col-12">
         <q-card flat bordered>
@@ -93,12 +124,25 @@
         </q-card>
       </div>
     </div>
+
+    <escolher-prestador-dialog
+      v-if="pedido"
+      v-model="escolhendo"
+      :pedido-uuid="pedido.uuid"
+      titulo="Vincular prestador ao serviço"
+      rotulo-acao="Vincular"
+      @escolher="vincular"
+    />
   </q-page>
 </template>
 
 <script lang="ts">
+import { useQuasar } from "quasar";
 import { computed, defineComponent, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
+import AtendimentoPedido from "src/components/servicos/AtendimentoPedido.vue";
+import ConversasPedido from "src/components/servicos/ConversasPedido.vue";
+import EscolherPrestadorDialog from "src/components/servicos/EscolherPrestadorDialog.vue";
 import type { PedidoDetalhe } from "src/@modules/servicos/pedido.http";
 import {
   PEDIDO_STATUS,
@@ -111,11 +155,14 @@ import {
 
 export default defineComponent({
   name: "PedidoDetalhe",
+  components: { AtendimentoPedido, ConversasPedido, EscolherPrestadorDialog },
   setup() {
+    const $q = useQuasar();
     const $route = useRoute();
     const $service = new ServicosService();
     const pedido = ref<PedidoDetalhe | null>(null);
     const urls = ref<Record<string, string>>({});
+    const escolhendo = ref(false);
 
     const midias = computed(() =>
       (pedido.value?.arquivos ?? []).filter((a) => urls.value[a.uuid]).map((a) => ({ ...a, url: urls.value[a.uuid] })),
@@ -149,13 +196,39 @@ export default defineComponent({
 
     const formatarKm = (km: number) => `${km.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`;
 
+    async function carregarPedido() {
+      const atual = await $service.buscarPedido($route.params.uuid as string);
+      if (atual) pedido.value = atual;
+    }
+
+    /** Fecha o pedido com o prestador; a confirmação é em texto puro porque leva o nome da pessoa. */
+    function vincular(prestador: { uuid: string; nome: string }) {
+      const outros = (pedido.value?.interessados ?? []).filter((i) => i.uuid !== prestador.uuid);
+      const aviso = outros.length
+        ? " Já há prestador interessado neste pedido: a escolha do cliente será substituída e as outras conversas serão encerradas."
+        : "";
+      $q.dialog({
+        title: "Vincular prestador",
+        message: `Vincular ${prestador.nome} a este serviço? O pedido fica contratado, e cliente e prestador recebem o contato um do outro.${aviso}`,
+        ok: { unelevated: true, noCaps: true, color: "primary", label: "Vincular" },
+        cancel: { flat: true, noCaps: true, label: "Cancelar" },
+      }).onOk(() => {
+        void (async () => {
+          if (!pedido.value) return;
+          if (await $service.vincularPrestador(pedido.value.uuid, prestador.uuid)) escolhendo.value = false;
+          // Mesmo com erro o pedido pode ter mudado (o cliente contratou antes, por exemplo).
+          await carregarPedido();
+        })();
+      });
+    }
+
     onMounted(async () => {
-      pedido.value = await $service.buscarPedido($route.params.uuid as string);
+      await carregarPedido();
       const lista = await $service.urlsDeArquivos((pedido.value?.arquivos ?? []).map((a) => a.uuid));
       urls.value = Object.fromEntries(lista.map((u) => [u.uuid, u.url]));
     });
 
-    return { pedido, midias, enderecoEmLinha, linkMapa, linkChegada, linkRota, formatarKm, PEDIDO_STATUS, corDe, labelDe, formatarDataHora, formatarTelefone };
+    return { pedido, escolhendo, vincular, midias, enderecoEmLinha, linkMapa, linkChegada, linkRota, formatarKm, PEDIDO_STATUS, corDe, labelDe, formatarDataHora, formatarTelefone };
   },
 });
 </script>

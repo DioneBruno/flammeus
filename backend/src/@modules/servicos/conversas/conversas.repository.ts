@@ -84,6 +84,17 @@ export class ConversasRepository {
     };
   }
 
+  /** Para a equipe: a conversa deste pedido e a pessoa do cliente; null se não for deste pedido ou empresa. */
+  async doPedido(companyUuid: string, pedidoUuid: string, conversaUuid: string): Promise<{ uuid: string; clienteUuid: string } | null> {
+    const [c] = await this.hub.database!.query(
+      `SELECT c.uuid, p.cliente_uuid
+         FROM servico_conversas c JOIN servico_pedidos p ON p.uuid = c.pedido_uuid AND p.company_uuid = c.company_uuid AND p.deleted_at IS NULL
+        WHERE c.uuid = $1 AND c.company_uuid = $2 AND c.pedido_uuid = $3 AND c.deleted_at IS NULL`,
+      [conversaUuid, companyUuid, pedidoUuid],
+    );
+    return c ? { uuid: c.uuid, clienteUuid: c.cliente_uuid } : null;
+  }
+
   /** Grava a mensagem do participante. A conversa é travada: cancelar/expirar o pedido não corre com o envio. */
   async enviar(companyUuid: string, conversa: ConversaDoParticipante, autorUuid: string, texto: string | null, arquivoUuid: string | null): Promise<MensagemGravada> {
     return this.hub.database!.transaction(async (m) => {

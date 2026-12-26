@@ -51,6 +51,7 @@
       <template v-slot:body-cell-status="props">
         <q-td :props="props">
           <q-badge :color="corStatus(props.row.status)" :label="labelStatus(props.row.status)" />
+          <q-badge v-if="props.row.semInteressados" color="orange-8" label="Nenhum interessado" class="q-ml-xs" />
         </q-td>
       </template>
 
@@ -66,6 +67,7 @@
                 <div class="text-caption text-muted q-mt-xs">{{ props.row.clienteNome ?? "-" }}</div>
                 <div class="row q-gutter-xs q-mt-sm">
                   <q-badge :color="corStatus(props.row.status)" :label="labelStatus(props.row.status)" />
+                  <q-badge v-if="props.row.semInteressados" color="orange-8" label="Nenhum interessado" />
                 </div>
               </div>
               <q-icon name="chevron_right" size="sm" color="grey-5" />

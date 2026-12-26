@@ -256,7 +256,7 @@ describe("painel da empresa: operação", () => {
       expect(d.categoria.nome).toBeNull();
       expect(d.cliente.nome).toBeNull();
       expect(d.contratado).toMatchObject({ uuid: pr.uuid, nome: null });
-      expect(d.interessados).toEqual([{ uuid: pr.uuid, nome: null, conversaStatus: "ativa" }]);
+      expect(d.interessados).toEqual([{ uuid: pr.uuid, nome: null, conversaUuid: expect.any(String), conversaStatus: "ativa" }]);
     });
 
     test("outra empresa: lista não vaza e detalhe → 404", async () => {

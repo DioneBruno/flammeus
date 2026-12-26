@@ -11,7 +11,7 @@ import type {
 } from "src/@modules/servicos/categoria.http";
 import type { CidadeAtendidaInput, CidadeHttp } from "src/@modules/servicos/cidade.http";
 import type { OcorrenciaHttp, OcorrenciaStatus } from "src/@modules/servicos/ocorrencia.http";
-import type { ListarPedidosFiltro, PedidoHttp, PedidoStatus } from "src/@modules/servicos/pedido.http";
+import type { DestinoAtendimento, ListarPedidosFiltro, PedidoHttp, PedidoStatus } from "src/@modules/servicos/pedido.http";
 import type { PlanoHttp, PlanoInput } from "src/@modules/servicos/plano.http";
 import type {
   ListarPrestadoresFiltro,
@@ -342,6 +342,48 @@ export class ServicosService {
 
   async buscarPedido(uuid: string) {
     return this.executar(async () => (await this.$pedidoHttp.buscar(uuid)).data);
+  }
+
+  // Conversas e vínculo no pedido. Sem o "carregando" de tela cheia: o chat se atualiza sozinho.
+
+  private async semBloquear<T>(fn: () => Promise<{ data: T }>): Promise<T | null> {
+    try {
+      return (await fn()).data ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  prestadoresDisponiveis(pedidoUuid: string, busca: string) {
+    return this.semBloquear(() => this.$pedidoHttp.prestadoresDisponiveis(pedidoUuid, busca));
+  }
+
+  async vincularPrestador(pedidoUuid: string, prestadorUuid: string) {
+    return (await this.executar(() => this.$pedidoHttp.vincular(pedidoUuid, prestadorUuid), "Prestador vinculado")) !== null;
+  }
+
+  mensagensDaConversa(pedidoUuid: string, conversaUuid: string, antesDe?: string) {
+    return this.semBloquear(() => this.$pedidoHttp.mensagensDaConversa(pedidoUuid, conversaUuid, antesDe));
+  }
+
+  atendimentos(pedidoUuid: string) {
+    return this.semBloquear(() => this.$pedidoHttp.atendimentos(pedidoUuid));
+  }
+
+  iniciarAtendimento(pedidoUuid: string, para: DestinoAtendimento, texto: string) {
+    return this.semBloquear(() => this.$pedidoHttp.iniciarAtendimento(pedidoUuid, para, texto));
+  }
+
+  mensagensDoAtendimento(pedidoUuid: string, atendimentoUuid: string, antesDe?: string) {
+    return this.semBloquear(() => this.$pedidoHttp.mensagensDoAtendimento(pedidoUuid, atendimentoUuid, antesDe));
+  }
+
+  enviarNoAtendimento(pedidoUuid: string, atendimentoUuid: string, texto: string) {
+    return this.semBloquear(() => this.$pedidoHttp.enviarNoAtendimento(pedidoUuid, atendimentoUuid, texto));
+  }
+
+  marcarAtendimentoLido(pedidoUuid: string, atendimentoUuid: string) {
+    return this.semBloquear(() => this.$pedidoHttp.marcarAtendimentoLido(pedidoUuid, atendimentoUuid));
   }
 
   // Ocorrências

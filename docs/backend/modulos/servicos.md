@@ -67,6 +67,7 @@ Google (`1793000001700..1793000001900`), 1 da imagem de categoria (`179300000200
 | `1793000002000-servico_categorias-imagem` | dono de arquivo `categoria` e coluna `servico_categorias.imagem_arquivo_uuid` |
 | `1793000002100-servico-arvore` | `servico_grupos`, `servico_servicos`, `servico_prestador_servicos`, coluna `servico_pedidos.servico_uuid` (NOT NULL); remove `servico_prestador_categorias`. **Falha de propósito** ("mapeie para serviços antes de migrar") se houver qualquer linha em `servico_pedidos` ou `servico_prestador_categorias` ativa: num banco com dados reais, mapeie as categorias antigas para serviços antes. `down` recria a tabela antiga vazia |
 | `1793000002800-servico_config-google_maps_key` | coluna `servico_config.google_maps_key` (`varchar(100)`, opcional) |
+| `1793000002900-create-servico_atendimentos` | `servico_atendimentos`, `servico_atendimento_mensagens` e `servico_pedidos.vinculado_por_uuid` |
 | `1793000002200-servico_pedidos-latitude-longitude` | colunas `servico_pedidos.latitude` e `longitude` (`numeric(9,6)`, opcionais) com CHECK: as duas ou nenhuma, dentro de ±90 / ±180 |
 | `1793000002300-create-servico_cidades` | `servico_cidades` (cidades atendidas com `poligonos` jsonb); única por empresa e `cidade_ibge` entre as ativas |
 | `1793000002400-servico-trajeto-midia` | parâmetros de trajeto e mídia por serviço (`pede_trajeto`, `aceita_midia`) |
@@ -314,6 +315,8 @@ Todas com `uuid` PK, `company_uuid` (FK `auth_companies`, `ON DELETE CASCADE`), 
 | `servico_avaliacoes` | `pedido_uuid` único, `nota` 1..5, `comentario`, `comentario_oculto` |
 | `servico_ocorrencias` | `pedido_uuid` único, `tipo` `nao_realizado`, `relato`, `status` (`aberta/resolvida`), `resolvida_por_uuid`, `resolvida_em`, `observacao_empresa` |
 | `servico_email_envios` | último e-mail de "mensagem nova" por `(conversa, destinatário)` |
+| `servico_atendimentos` | conversa da equipe com uma pessoa sobre um pedido: único `(pedido_uuid, pessoa_uuid)`, `papel` (`cliente/prestador`), `ultima_mensagem_em`, `email_enviado_em` |
+| `servico_atendimento_mensagens` | `texto`, `lida_em` e um só autor: `autor_usuario_uuid` (equipe) ou `autor_pessoa_uuid` |
 
 ## Regras de domínio
 
@@ -374,6 +377,18 @@ aprovação; documento e nome voltam o status de `aprovado` para `pendente`, e o
 `pendente` ao salvar o perfil (reenvio). Cidades: no máximo 50 ("Escolha no máximo 50"); serviços: de 1 a **300** ("Escolha ao menos um serviço" / "Escolha no máximo 300 serviços"). O perfil devolve só os serviços **visíveis**; o `PUT` troca só as marcações visíveis e **preserva** as de serviços ocultos (desativados, ou de grupo/categoria desativados ou excluídos), que voltam a valer quando o serviço volta a ser visível; o limite de 300 conta só os visíveis. Uuid inexistente ou oculto no envio → 400 "Serviço inválido".
 A foto de perfil confirmada não substitui a anterior sozinha: a troca (ou remoção) acontece ao salvar o perfil
 (`PUT /prestador`) com o novo `fotoArquivoUuid`; aí as outras fotos da pessoa saem do banco e do S3.
+
+**Atendimento da equipe.** Serve para o pedido em que ninguém se interessou: a equipe só inicia em pedido `aberto` e sem
+linha em `servico_conversas` (409 caso contrário). Depois de iniciado, segue mesmo que surja um interessado. São conversas
+separadas com o cliente e com cada prestador; um não vê a do outro. Escreve-se enquanto o pedido está `aberto` ou
+`contratado`. O nome de quem escreveu pela equipe só aparece no painel. Offline recebe e-mail, no máximo 1 a cada 15 min.
+
+**Vincular (equipe).** Só `aberto`; prestador `aprovado`, com o serviço e a cidade, diferente do cliente. Não exige plano nem
+conversa anterior. Usa a mesma transação da contratação: cria a conversa se faltar, encerra as demais e avisa os dois. Fica
+registrado em `vinculado_por_uuid`.
+
+**Leitura das conversas pela equipe.** A equipe lê as conversas entre cliente e prestadores pelo detalhe do pedido; o app
+avisa isso na própria conversa.
 
 **Chat.** A conversa nasce quando o **prestador** (com aviso liberado) envia a primeira mensagem
 ("Tenho interesse"); o cliente não inicia. Mensagem = texto e/ou um anexo (foto ou áudio). `somente_leitura`
@@ -441,6 +456,8 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `GET /conversas/:uuid/mensagens?antesDe=` | histórico paginado |
 | `POST /conversas/:uuid/mensagens` | `{ texto?, arquivoUuid? }` → 201 |
 | `POST /conversas/:uuid/lidas` | marca como lidas |
+| `GET /atendimentos` | conversas da pessoa com a equipe, com não lidas |
+| `GET /atendimentos/:uuid/mensagens?antesDe=`, `POST .../mensagens`, `POST .../lidas` | ler, responder (`{ texto }`) e marcar como lidas; só o próprio participante |
 
 ### Painel (`/servicos/painel`, interno)
 
@@ -460,7 +477,13 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `POST /prestadores/:uuid/recusar` · `/suspender` | `{ motivo }` |
 | `POST /prestadores/:uuid/reativar` | volta a `aprovado` |
 | `PATCH /prestadores/:uuid/plano` | `{ planoUuid }` |
-| `GET /pedidos?...`, `GET /pedidos/:uuid` | consulta (status, `categoria` — pela `categoria_uuid` do pedido —, `servico`, cidade, período); detalhe **sem** conversas |
+| `GET /pedidos?...`, `GET /pedidos/:uuid` | consulta (status, `categoria` — pela `categoria_uuid` do pedido —, `servico`, cidade, período); lista e detalhe trazem `semInteressados`; as mensagens ficam nas rotas abaixo |
+| `GET /pedidos/:uuid/prestadores-disponiveis?busca=` | aprovados que atendem o serviço e a cidade (até 50; não exige plano) |
+| `POST /pedidos/:uuid/vincular` | `{ prestadorUuid }`: a equipe fecha o pedido com o prestador |
+| `GET /pedidos/:uuid/conversas/:conversaUuid/mensagens?antesDe=` | leitura da conversa entre cliente e prestador; não marca como lida |
+| `GET /pedidos/:uuid/atendimentos` | `podeIniciar`, `podeEscrever` e as conversas da equipe no pedido |
+| `POST /pedidos/:uuid/atendimentos` | `{ papel: "cliente" \| "prestador", prestadorUuid?, texto }` → 201; inicia a conversa |
+| `GET`/`POST /pedidos/:uuid/atendimentos/:atendimentoUuid/mensagens`, `POST .../lidas` | ler, enviar e marcar como lidas |
 | `GET /ocorrencias`, `GET /ocorrencias/:uuid`, `POST /ocorrencias/:uuid/resolver` | `{ observacao }` |
 | `GET /avaliacoes`, `POST /avaliacoes/:uuid/ocultar-comentario`, `POST /avaliacoes/:uuid/exibir-comentario` | a nota continua contando |
 | `GET /aparencia`, `PUT /aparencia` | `{ nomeApp (até 60), corPrimaria (#RRGGBB), iconeArquivoUuid?, googleClientId? }` |
@@ -472,7 +495,7 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 (`auth: { token }` com o JWT): o token precisa ser válido, a `Origin`/`Tenant` precisa ser da mesma empresa do
 token, o módulo precisa estar ligado e o usuário precisa ter cadastro de pessoa. Cada pessoa entra na sala
 `c:<companyUuid>:p:<pessoaUuid>`. Eventos (só ids e status; o app busca o resto pelo REST, que é a fonte da
-verdade): `mensagem:nova`, `conversa:atualizada`, `pedido:atualizado`, `pedido:liberado`. Sem socket, o app
+verdade): `mensagem:nova`, `conversa:atualizada`, `atendimento:mensagem`, `pedido:atualizado`, `pedido:liberado`. Sem socket, o app
 faz polling (~10 s na conversa aberta). Recusa de autorização responde `connect_error` com "não autorizado" (o
 app para de tentar até o token mudar); falha de banco/Redis responde "erro temporário" (logada; o app segue
 reconectando).
