@@ -242,6 +242,37 @@ describe("arquivos (mídia): limites e acesso", () => {
     });
   });
 
+  describe("enviar (pelo servidor)", () => {
+    const envio = (extra: object = {}) => ({ donoTipo: "pedido" as const, midia: "foto" as const, mime: "image/jpeg", buffer: Buffer.from("conteudo"), ...extra });
+
+    test("grava no storage e já fica confirmado, com o tamanho real e sem URL assinada", async () => {
+      const { uuid } = await service.enviar(ctx(A, P_CLIENTE), envio());
+      expect(storage.upload).toHaveBeenCalledWith(`servicos/${A}/pedido/${uuid}.jpg`, Buffer.from("conteudo"), "image/jpeg");
+      expect(storage.generatePresignerPutUrl).not.toHaveBeenCalled();
+      const [linha] = await dataSource.query(`SELECT confirmado, tamanho_bytes FROM servico_arquivos WHERE uuid = $1`, [uuid]);
+      expect(linha.confirmado).toBe(true);
+      expect(Number(linha.tamanho_bytes)).toBe(8);
+    });
+
+    test("sem arquivo, acima do limite, formato ou dono inválido → recusa sem gravar", async () => {
+      expect(await erro(() => service.enviar(ctx(A, P_CLIENTE), envio({ buffer: undefined })))).toEqual({ status: 400, message: "Envie um arquivo" });
+      expect(await erro(() => service.enviar(ctx(A, P_CLIENTE), envio({ buffer: Buffer.alloc(10 * MB + 1) })))).toEqual({
+        status: 400,
+        message: "Arquivo maior que o permitido (máx. 10 MB)",
+      });
+      expect(await erro(() => service.enviar(ctx(A, P_CLIENTE), envio({ mime: "image/gif" })))).toEqual({ status: 400, message: "Formato não aceito" });
+      expect((await erro(() => service.enviar(ctx(A, P_OK), envio({ donoUuid: PEDIDO }))))?.status).toBe(404);
+      expect(storage.upload).not.toHaveBeenCalled();
+    });
+
+    test("falha no storage desfaz o registro", async () => {
+      storage.upload.mockRejectedValueOnce(new Error("storage fora"));
+      await expect(service.enviar(ctx(A, P_CLIENTE), envio())).rejects.toThrow("storage fora");
+      const ativos = await dataSource.query(`SELECT uuid FROM servico_arquivos WHERE company_uuid = $1 AND deleted_at IS NULL`, [A]);
+      expect(ativos).toEqual([]);
+    });
+  });
+
   describe("confirmar", () => {
     test("marca confirmado e grava o tamanho real", async () => {
       const { uuid } = await service.solicitar(ctx(A, P_CLIENTE), pedidoFoto({ tamanhoBytes: 2000 }));

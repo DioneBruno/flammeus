@@ -116,4 +116,25 @@ describe("GET /servicos/app/arquivos/:uuid/url: perfil do token", () => {
   test("cliente do pedido (externo) recebe a URL", async () => {
     await pedirUrl(token({ uuid: U_CLIENTE, roles: ["usuario-externo"] })).expect(200);
   });
+
+  test("POST /arquivos (multipart): grava a mídia pelo servidor e confirma", async () => {
+    const res = await request(app.getHttpServer())
+      .post("/servicos/app/arquivos")
+      .set("Authorization", `Bearer ${token({ uuid: U_CLIENTE, roles: ["usuario-externo"] })}`)
+      .field("donoTipo", "pedido")
+      .field("midia", "video")
+      .field("duracaoSegundos", "12")
+      .attach("arquivo", Buffer.from("video"), { filename: "video.mp4", contentType: "video/mp4" })
+      .expect(201);
+    expect(storage.upload).toHaveBeenCalledWith(`servicos/${EMPRESA}/pedido/${res.body.uuid}.mp4`, Buffer.from("video"), "video/mp4");
+    const [linha] = await dataSource.query(`SELECT confirmado, midia, duracao_segundos FROM servico_arquivos WHERE uuid = $1`, [res.body.uuid]);
+    expect(linha).toEqual({ confirmado: true, midia: "video", duracao_segundos: 12 });
+  });
+
+  test("POST /arquivos sem arquivo → 400; sem login → 401", async () => {
+    const rota = () => request(app.getHttpServer()).post("/servicos/app/arquivos").field("donoTipo", "pedido").field("midia", "foto");
+    const res = await rota().set("Authorization", `Bearer ${token({ uuid: U_CLIENTE, roles: ["usuario-externo"] })}`).expect(400);
+    expect(res.body.message).toBe("Envie um arquivo");
+    await rota().expect(401);
+  });
 });

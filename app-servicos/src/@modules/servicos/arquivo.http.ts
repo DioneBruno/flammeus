@@ -5,22 +5,12 @@ const http = new AxiosAdapter();
 export type Midia = "foto" | "video" | "audio";
 export type DonoArquivo = "pedido" | "mensagem" | "portfolio" | "foto_pessoa";
 
-export interface SolicitarArquivoInput {
-  donoTipo: DonoArquivo;
-  /** Pedido novo ainda não existe: vai sem dono e é ligado ao pedido ao criá-lo. Portfólio e foto de perfil também vão sem dono (o backend usa o prestador/a pessoa do token). */
-  donoUuid: string | null;
-  midia: Midia;
-  mime: string;
-  tamanhoBytes: number;
-  duracaoSegundos: number | null;
-}
-
 /** Arquivo preparado no aparelho, esperando (ou já em) envio. */
 export interface MidiaPendente {
   id: string;
   midia: Midia;
   blob: Blob;
-  /** Mime exato (sem `;codecs`): é o que o backend valida e o que assina a URL de envio. */
+  /** Mime exato (sem `;codecs`): é o que o backend valida. */
   mime: string;
   duracao: number | null;
   previewUrl: string;
@@ -29,34 +19,26 @@ export interface MidiaPendente {
   erro?: string | undefined;
 }
 
-const MENSAGEM_PADRAO = "Não foi possível enviar o arquivo. Tente novamente.";
-
 export const arquivoHttp = {
-  solicitar: (input: SolicitarArquivoInput): Promise<{ uuid: string; uploadUrl: string }> => http.post("/servicos/app/arquivos/solicitar", input),
-  confirmar: (uuid: string): Promise<{ uuid: string }> => http.post(`/servicos/app/arquivos/${uuid}/confirmar`, {}),
+  enviar: (dados: FormData): Promise<{ uuid: string }> => http.post("/servicos/app/arquivos", dados),
   url: (uuid: string): Promise<{ url: string }> => http.get(`/servicos/app/arquivos/${uuid}/url`, { silencioso: true }),
 };
 
-/** Solicitar → PUT na URL assinada (fetch, sem Authorization, Content-Type = mime solicitado) → confirmar. Devolve o uuid confirmado. */
+/**
+ * Envia o arquivo pelo backend, que grava no storage, e devolve o uuid já confirmado.
+ * `donoUuid`: pedido novo ainda não existe, vai sem dono e é ligado ao pedido ao criá-lo; portfólio e foto de perfil também
+ * vão sem dono (o backend usa o prestador/a pessoa do token).
+ */
 export async function enviarArquivo(item: MidiaPendente, donoTipo: DonoArquivo, donoUuid: string | null): Promise<string> {
   if (item.uuid && item.estado === "enviado") return item.uuid;
-  const { uuid, uploadUrl } = await arquivoHttp.solicitar({
-    donoTipo,
-    donoUuid,
-    midia: item.midia,
-    mime: item.mime,
-    tamanhoBytes: item.blob.size,
-    duracaoSegundos: item.duracao,
-  });
-  let resposta: Response;
-  try {
-    resposta = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": item.mime }, body: item.blob });
-  } catch {
-    throw new Error("Sem conexão para enviar o arquivo. Tente novamente.");
-  }
-  if (!resposta.ok) throw new Error(MENSAGEM_PADRAO);
-  await arquivoHttp.confirmar(uuid);
-  return uuid;
+  const dados = new FormData();
+  dados.append("donoTipo", donoTipo);
+  if (donoUuid) dados.append("donoUuid", donoUuid);
+  dados.append("midia", item.midia);
+  if (item.duracao !== null) dados.append("duracaoSegundos", String(item.duracao));
+  // O tipo do arquivo no multipart é o do File: precisa ser o mime exato, sem `;codecs`.
+  dados.append("arquivo", new File([item.blob], item.midia, { type: item.mime }));
+  return (await arquivoHttp.enviar(dados)).uuid;
 }
 
 const cacheUrl = new Map<string, { url: string; ate: number }>();

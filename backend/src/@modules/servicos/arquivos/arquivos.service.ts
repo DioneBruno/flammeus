@@ -16,7 +16,7 @@ const EXTENSOES: Record<MidiaTipo, Record<string, string>> = {
   audio: { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/x-m4a": "m4a" },
 };
 
-/** Donos que usam URL assinada (envio direto do app ao storage). */
+/** Donos dos arquivos enviados pelo app. */
 const DONOS: ArquivoDono[] = ["pedido", "portfolio", "mensagem", "foto_pessoa"];
 /**
  * Arquivos da empresa (ícone do app, imagem de categoria, grupo e serviço): a equipe envia pelo painel e o arquivo passa pelo
@@ -34,6 +34,8 @@ export type SolicitarUploadInput = {
   duracaoSegundos?: number | null;
 };
 
+export type EnviarArquivoInput = Omit<SolicitarUploadInput, "tamanhoBytes"> & { buffer?: unknown };
+
 /** `pessoaUuid` é null só para equipe sem cadastro de pessoa (rota do painel). */
 export type ContextoUpload = ContextoAcesso & { pessoaUuid: string | null };
 
@@ -46,6 +48,11 @@ export function limiteFotoBytes(): number {
   return maxMb("foto") * MB;
 }
 
+/** Maior limite em bytes entre as mídias: teto do multipart do app (o de cada mídia é conferido no serviço). */
+export function limiteMidiaBytes(): number {
+  return Math.max(maxMb("foto"), maxMb("video"), maxMb("audio")) * MB;
+}
+
 export function mensagemTamanho(midia: MidiaTipo): string {
   return `Arquivo maior que o permitido (máx. ${maxMb(midia)} MB)`;
 }
@@ -56,7 +63,30 @@ export class ArquivosService {
     private readonly storage: StorageInterface,
   ) {}
 
+  /** Envio direto ao storage por URL assinada. O app usa `enviar`; fica só para versões antigas ainda em cache nos aparelhos. */
   async solicitar(ctx: ContextoUpload, entrada: SolicitarUploadInput): Promise<{ uuid: string; uploadUrl: string }> {
+    const { uuid, path, mime } = await this.registrar(ctx, entrada);
+    const uploadUrl = await this.storage.generatePresignerPutUrl(path, mime, UPLOAD_EXPIRA_EM_SEGUNDOS);
+    return { uuid, uploadUrl };
+  }
+
+  /** Recebe a mídia do app pelo servidor, grava no storage e já confirma. Se o storage falhar, o registro é desfeito. */
+  async enviar(ctx: ContextoUpload, entrada: EnviarArquivoInput): Promise<{ uuid: string }> {
+    const { buffer, ...dados } = entrada;
+    if (!Buffer.isBuffer(buffer) || buffer.length === 0) throw new ApiError("Envie um arquivo", 400);
+    const { uuid, path, mime } = await this.registrar(ctx, { ...dados, tamanhoBytes: buffer.length });
+    try {
+      await this.storage.upload(path, buffer, mime);
+    } catch (e) {
+      await this.repository.excluir(ctx.companyUuid, uuid);
+      throw e;
+    }
+    await this.repository.confirmar(ctx.companyUuid, uuid, buffer.length);
+    return { uuid };
+  }
+
+  /** Valida limites, formato e dono e cria o registro ainda não confirmado. */
+  private async registrar(ctx: ContextoUpload, entrada: SolicitarUploadInput): Promise<{ uuid: string; path: string; mime: string }> {
     const donoTipo = entrada?.donoTipo as ArquivoDono;
     if (!DONOS.includes(donoTipo)) throw new ApiError("Tipo de arquivo inválido", 400);
     if (!ctx.pessoaUuid) throw new ApiError("Cadastro não encontrado", 403);
@@ -95,8 +125,7 @@ export class ArquivosService {
       duracaoSegundos: duracao,
       enviadoPorPessoaUuid: ctx.pessoaUuid,
     });
-    const uploadUrl = await this.storage.generatePresignerPutUrl(path, mime, UPLOAD_EXPIRA_EM_SEGUNDOS);
-    return { uuid, uploadUrl };
+    return { uuid, path, mime };
   }
 
   /**

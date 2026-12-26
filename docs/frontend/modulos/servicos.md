@@ -159,7 +159,7 @@ Checagem: `npm run lint` e `npx quasar build -m pwa` (o `Dockerfile` usa `SKIP_T
   `auth_company_domains` **exatamente como a `Origin` que o navegador envia: esquema + host + porta**
   (`https://app.umtrampo.com.br`, ou `http://umtrampo.localhost:9100` em dev). Diferença de esquema, `www` ou
   porta faz o backend não achar a empresa (e o socket recusar a conexão).
-- **CORS do S3:** o bucket precisa liberar `PUT` a partir do domínio do app (upload direto por URL pré-assinada).
+- **Upload de mídia:** passa pelo backend (`POST /servicos/app/arquivos`, multipart); o bucket não precisa de CORS para `PUT`.
 - O proxy reverso da API precisa repassar WebSocket para o namespace `/servicos`.
 - Passos de ligar o módulo, SMS por empresa e migrations: ver
   [backend › serviços](../../backend/modulos/servicos.md#ligar-o-módulo-para-uma-empresa).

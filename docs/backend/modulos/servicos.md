@@ -80,9 +80,10 @@ Observações de release:
 - Banco **novo do zero** não consegue rodar todas as migrations (problema pré-existente, ver
   [pendências](../../pendencias.md) B1); aplique em bancos já existentes.
 - **Storage S3** obrigatório (mesmas variáveis `STORAGE_*` da imagem de login): toda a mídia vai para
-  `servicos/<company_uuid>/<dono_tipo>/<uuid>.<ext>`. O bucket precisa de **CORS liberando `PUT`** a partir do
-  domínio do **app**, porque a mídia do app sobe por URL pré-assinada direto do navegador. O **painel** não
-  precisa: o ícone do app e a imagem de categoria passam pelo backend (multipart, como no Imóveis).
+  `servicos/<company_uuid>/<dono_tipo>/<uuid>.<ext>`. A mídia do app e as
+  imagens do painel passam pelo backend (multipart, como no Imóveis), então o bucket não precisa de CORS para `PUT`.
+  O proxy reverso precisa aceitar corpo acima de `SERVICOS_VIDEO_MAX_MB` (no nginx, `client_max_body_size 90m`), e
+  cada envio fica em memória no backend até ir para o storage.
 - **HTTPS obrigatório em produção** para o PWA (service worker, câmera, microfone). Servidor, DNS e certificado
   ficam com o dono do produto.
 - Backend e socket usam a **mesma porta HTTP** (namespace `/servicos`); o proxy reverso precisa repassar
@@ -380,8 +381,9 @@ não aceita mensagem. Quem recebe sem estar com socket conectado recebe **e-mail
 **1 a cada 15 min por conversa e destinatário**.
 
 **Mídia.** Limites pelas variáveis `SERVICOS_*`. Formatos: foto jpeg/png/webp/heic; vídeo mp4/webm/mov; áudio
-webm/ogg/m4a/mp3. Fluxo: `solicitar` (valida tipo, formato, tamanho, duração e dono; devolve `uuid` e
-`uploadUrl` pré-assinada de PUT, 15 min) → o app envia direto ao S3 → `confirmar`. Na cota do pedido, arquivo
+webm/ogg/m4a/mp3. Fluxo: o app envia por `POST /arquivos` (multipart); o backend valida tipo, formato, tamanho, duração
+e dono, grava no storage e devolve o `uuid` já confirmado (falha no storage desfaz o registro). O fluxo antigo
+(`solicitar` → PUT direto no S3 → `confirmar`) só continua para versões do app ainda em cache. Na cota do pedido, arquivo
 ainda sem pedido conta por 24 h se confirmado e só nos primeiros 15 min se nunca foi confirmado. Leitura sempre por URL
 assinada de 10 min, só para quem pode ver o dono (cliente do pedido, prestador com aviso liberado,
 participantes da conversa, equipe; portfólio de prestador aprovado: qualquer logado da empresa). O ícone do app
@@ -415,8 +417,9 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `GET /eu` / `PATCH /eu` | cadastro da pessoa logada (`GET` inclui `temGoogle`) |
 | `POST /eu/google` | `{ credential }` → 204; conecta a conta Google ao cadastro logado |
 | `POST /eu/celular` · `POST /eu/celular/confirmar` | `{ telefone }` → `{ telefone }` mascarado; `{ codigo }` → `{ pessoa }` (ver [Login com Google](#login-com-google)) |
-| `POST /arquivos/solicitar` | `{ donoTipo, donoUuid?, midia, mime, tamanhoBytes, duracaoSegundos? }` → 201 `{ uuid, uploadUrl }`; nunca aceita `icone_app` nem `categoria` |
-| `POST /arquivos/:uuid/confirmar` | confirma o upload |
+| `POST /arquivos` | multipart: `arquivo`, `donoTipo`, `donoUuid?`, `midia`, `duracaoSegundos?` → 201 `{ uuid }` já confirmado; o backend grava no storage. É o envio usado pelo app; nunca aceita `icone_app` nem `categoria` |
+| `POST /arquivos/solicitar` | **legado** (versões antigas do app em cache). `{ donoTipo, donoUuid?, midia, mime, tamanhoBytes, duracaoSegundos? }` → 201 `{ uuid, uploadUrl }`; nunca aceita `icone_app` nem `categoria` |
+| `POST /arquivos/:uuid/confirmar` | **legado**: confirma o upload de `solicitar` |
 | `GET /arquivos/:uuid/url` | URL assinada de leitura (checa quem pode ver) |
 | `POST /pedidos` | cliente cria: `{ servicoUuid, titulo?, descricao?, quando?, endereco: { cidadeIbge?, bairro?, cep?, ..., latitude?, longitude? }, arquivosUuids? }` → 201 `{ uuid }`. Latitude e longitude são opcionais, as duas ou nenhuma (número ou texto com ponto/vírgula), dentro de ±90 / ±180 e gravadas com 6 casas; senão 400 "Localização inválida". Com elas, a cidade vem do perímetro e o bairro é opcional (ver "Cidade pelo perímetro"); sem elas, `cidadeIbge` e `bairro` são obrigatórios |
 | `GET /pedidos/cidade-do-local?latitude=&longitude=` | `{ cidade: { ibge, nome, uf } \| null }`: a cidade atendida cujo perímetro contém o ponto (o app mostra antes de enviar) |
