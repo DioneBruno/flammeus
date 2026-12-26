@@ -34,17 +34,21 @@
 
       <div class="col relative-position mapa-area">
         <div ref="elemento" class="absolute-full" />
-        <q-inner-loading :showing="aberto && !mapa" />
+        <q-inner-loading
+          :showing="aberto && !mapa"
+          :label="buscandoInicio ? 'Buscando sua localização...' : ''"
+        />
         <!-- Pino fixo: a ponta fica exatamente no centro do mapa; o mapa se move por baixo dele. -->
-        <img :src="iconRetinaUrl" alt="" class="mapa-pino" />
+        <img v-if="mapa" :src="iconRetinaUrl" alt="" class="mapa-pino" />
         <q-btn
+          v-if="mapa"
           round
           color="white"
           text-color="primary"
           icon="my_location"
           class="absolute-bottom-right q-ma-md mapa-botao"
           :loading="localizando"
-          @click="irParaMinhaLocalizacao()"
+          @click="irParaMinhaLocalizacao"
         >
           <q-tooltip>Usar minha localização</q-tooltip>
         </q-btn>
@@ -116,6 +120,8 @@ interface MapaMontado {
 const aberto = ref(false);
 const titulo = ref("Local do serviço");
 const localizando = ref(false);
+/** Esperando a localização do aparelho para só então criar o mapa. */
+const buscandoInicio = ref(false);
 const elemento = ref<HTMLElement | null>(null);
 const inicial = ref<Coordenadas | null>(null);
 /** Centro atual do mapa (onde está a ponta do pino), atualizado enquanto o mapa se move. */
@@ -281,22 +287,27 @@ function usarLeaflet(el: HTMLElement, p: Coordenadas | null) {
 }
 
 /**
- * Sem ponto marcado, já abre onde a pessoa está (sem precisar tocar no botão).
- * Se não der (permissão negada, página sem HTTPS), fica no Brasil em silêncio: o erro só aparece ao tocar no botão.
+ * Sem ponto marcado, espera a localização do aparelho para o mapa já abrir onde a pessoa está.
+ * Se não der (permissão negada, página sem HTTPS), abre no Brasil em silêncio: o erro só aparece ao tocar no botão.
  */
-function irParaAparelhoSeSemPonto(p: Coordenadas | null) {
-  if (!p) void irParaMinhaLocalizacao(false);
-}
-
 async function montar() {
   const el = elemento.value;
   if (!el) return;
   const minha = ++montagem;
-  const p = inicial.value;
+  let aqui: Coordenadas | null = null;
+  if (!inicial.value) {
+    buscandoInicio.value = true;
+    aqui = await localizacaoDoAparelho().catch(() => null);
+    // Fechou (ou reabriu) enquanto o aparelho respondia.
+    if (minha !== montagem) return;
+    buscandoInicio.value = false;
+  }
+  const p = inicial.value ?? aqui;
   const chave = marca.googleMapsKey;
   if (!chave) {
     usarLeaflet(el, p);
-    return irParaAparelhoSeSemPonto(p);
+    if (aqui) mapa.value?.marcarVoceEstaAqui(aqui);
+    return;
   }
   try {
     const m = await montarGoogle(el, p, chave);
@@ -304,7 +315,7 @@ async function montar() {
     mapa.value?.remover();
     mapa.value = m;
     atualizarCentro();
-    irParaAparelhoSeSemPonto(p);
+    if (aqui) m.marcarVoceEstaAqui(aqui);
     // Chave recusada pelo Google (domínio não autorizado, API desativada): troca pelo OpenStreetMap no mesmo ponto.
     pararAvisoChave = aoRecusarChaveGoogleMaps(() => {
       if (minha !== montagem) return;
@@ -313,13 +324,14 @@ async function montar() {
   } catch {
     if (minha !== montagem) return;
     usarLeaflet(el, p);
-    irParaAparelhoSeSemPonto(p);
+    if (aqui) mapa.value?.marcarVoceEstaAqui(aqui);
   }
 }
 
 function desmontar() {
   montagem++;
   deslocamento++;
+  buscandoInicio.value = false;
   pararAvisoChave?.();
   pararAvisoChave = null;
   mapa.value?.remover();
@@ -344,7 +356,7 @@ async function informarEndereco() {
   endereco.value = achado.endereco;
 }
 
-async function irParaMinhaLocalizacao(avisarErro = true) {
+async function irParaMinhaLocalizacao() {
   const minha = ++deslocamento;
   localizando.value = true;
   try {
@@ -359,7 +371,6 @@ async function irParaMinhaLocalizacao(avisarErro = true) {
     m.irPara(c);
     m.marcarVoceEstaAqui(c);
   } catch (e: any) {
-    if (!avisarErro) return;
     Notify.create({
       type: "negative",
       message: e?.message || "Não foi possível obter sua localização.",

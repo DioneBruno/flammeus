@@ -40,17 +40,24 @@ export function localizacaoDoAparelho(): Promise<Coordenadas> {
     if (!("geolocation" in navigator)) return reject(new Error("Este aparelho não informa a localização."));
     // Fora de HTTPS (e de localhost) o navegador bloqueia a localização e responde como se a permissão fosse negada.
     if (!window.isSecureContext) return reject(new Error("A localização do aparelho só funciona com o app aberto em HTTPS. Marque o local no mapa."));
-    navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({ latitude: arredondar(pos.coords.latitude), longitude: arredondar(pos.coords.longitude) }),
-      (erro) =>
-        reject(
-          new Error(
-            erro.code === erro.PERMISSION_DENIED
-              ? "Permita o acesso à localização para usar esta opção."
-              : "Não foi possível obter sua localização. Tente de novo ou marque no mapa.",
-          ),
+    const achou = (pos: GeolocationPosition) =>
+      resolve({ latitude: arredondar(pos.coords.latitude), longitude: arredondar(pos.coords.longitude) });
+    const falhou = (erro: GeolocationPositionError) =>
+      reject(
+        new Error(
+          erro.code === erro.PERMISSION_DENIED
+            ? "Permita o acesso à localização para usar esta opção."
+            : "Não foi possível obter sua localização. Tente de novo ou marque no mapa.",
         ),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+      );
+    navigator.geolocation.getCurrentPosition(
+      achou,
+      (erro) => {
+        if (erro.code === erro.PERMISSION_DENIED) return falhou(erro);
+        // O GPS pode demorar na primeira leitura (dentro de casa, por exemplo): tenta pela rede, menos exata e mais rápida.
+        navigator.geolocation.getCurrentPosition(achou, falhou, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
   });
 }
