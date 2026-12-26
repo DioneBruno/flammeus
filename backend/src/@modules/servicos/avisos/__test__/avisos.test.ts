@@ -31,7 +31,7 @@ let SERVICO: Record<string, string>;
 describe("envio dos avisos em ondas", () => {
   const hub = new ConnectionHub({ database: dataSource });
   const criar = new CriarPedidoUsecase(new PedidosRepository(hub));
-  const notificador = { emitirParaPessoa: jest.fn(), estaOnline: jest.fn(() => false) };
+  const notificador = { emitirParaPessoa: jest.fn(), emitirParaEquipe: jest.fn(), estaOnline: jest.fn(() => false) };
   const config = { layout: jest.fn(async (_c: string) => ({ nomeApp: "App Teste" })) };
   let sms: { execute: jest.Mock };
   let email: { execute: jest.Mock };

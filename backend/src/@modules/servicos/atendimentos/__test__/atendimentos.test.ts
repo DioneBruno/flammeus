@@ -44,7 +44,7 @@ describe("atendimento da equipe", () => {
   const painelPedidos = new PainelPedidosRepository(hub);
   const conversas = new ConversasRepository(hub);
   let servico: Record<string, string>;
-  let notificador: { emitirParaPessoa: jest.Mock; estaOnline: jest.Mock };
+  let notificador: { emitirParaPessoa: jest.Mock; emitirParaEquipe: jest.Mock; estaOnline: jest.Mock };
   let email: { execute: jest.Mock };
   let avisos: { avisar: jest.Mock };
   let painel: PainelAtendimentosUsecase;
@@ -68,12 +68,13 @@ describe("atendimento da equipe", () => {
 
   beforeEach(async () => {
     await limpar();
-    notificador = { emitirParaPessoa: jest.fn(), estaOnline: jest.fn(() => false) };
+    notificador = { emitirParaPessoa: jest.fn(), emitirParaEquipe: jest.fn(), estaOnline: jest.fn(() => false) };
     email = { execute: jest.fn(async () => undefined) };
     avisos = { avisar: jest.fn(async () => undefined) };
     const repo = new AtendimentosRepository(hub);
-    painel = new PainelAtendimentosUsecase(repo, new NotificarAtendimento(hub, notificador, email, { layout: async () => ({ nomeApp: "App Teste" }) }));
-    app = new AppAtendimentosUsecase(repo);
+    const notificar = new NotificarAtendimento(hub, notificador, email, { layout: async () => ({ nomeApp: "App Teste" }) });
+    painel = new PainelAtendimentosUsecase(repo, notificar);
+    app = new AppAtendimentosUsecase(repo, notificar);
     vincular = new VincularPrestadorUsecase(pedidos, notificador, avisos);
     contratar = new ContratarPrestadorUsecase(pedidos, notificador, avisos);
     leitura = new PainelConversasUsecase(conversas);
@@ -186,6 +187,27 @@ describe("atendimento da equipe", () => {
       expect((await erro(() => app.enviar(A, P.cliente, at, { texto: "oi" })))?.status).toBe(409);
       expect((await app.mensagens(A, P.cliente, at)).mensagens).toHaveLength(1);
       expect((await app.listar(A, P.cliente))[0].status).toBe("somente_leitura");
+    });
+
+    test("mensagem dos dois lados avisa a equipe; a resposta do cliente não manda e-mail para ele", async () => {
+      const pedido = await novoPedido();
+      const { atendimentoUuid: at } = await doCliente(pedido);
+      notificador.emitirParaEquipe.mockClear();
+      email.execute.mockClear();
+      await app.enviar(A, P.cliente, at, { texto: "Quero sim" });
+      expect(notificador.emitirParaEquipe.mock.calls).toEqual([[A, { pedidoUuid: pedido, atendimentoUuid: at }]]);
+      expect(email.execute).not.toHaveBeenCalled();
+      await painel.enviar(A, EQUIPE, pedido, at, { texto: "Certo" });
+      expect(notificador.emitirParaEquipe).toHaveBeenCalledTimes(2);
+    });
+
+    test("falha ao avisar a equipe não derruba o envio", async () => {
+      const pedido = await novoPedido();
+      const { atendimentoUuid: at } = await doCliente(pedido);
+      notificador.emitirParaEquipe.mockImplementation(() => {
+        throw new Error("socket fora");
+      });
+      await expect(app.enviar(A, P.cliente, at, { texto: "Oi" })).resolves.toEqual({ uuid: expect.any(String) });
     });
 
     test("avisa pelo socket; offline recebe um e-mail a cada 15 minutos; online nenhum", async () => {

@@ -2,7 +2,7 @@ import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { JANELA_EMAIL_MINUTOS } from "../conversas/emailAgrupado";
 import { ServicosNotificador } from "../eventos/servicosEventos";
 import { urlApp } from "../shared/urlApp";
-import { MensagemDaEquipe } from "./atendimentos.repository";
+import { MensagemDoAtendimento } from "./atendimentos.repository";
 
 type Enviador = { execute(input: any): Promise<unknown> };
 type Layout = { layout(companyUuid: string): Promise<{ nomeApp: string }> };
@@ -21,7 +21,17 @@ export class NotificarAtendimento {
     private readonly config: Layout,
   ) {}
 
-  async execute(companyUuid: string, m: MensagemDaEquipe): Promise<void> {
+  /** Atualiza o painel de quem é da equipe; serve para os dois lados da conversa. */
+  equipe(companyUuid: string, m: MensagemDoAtendimento): void {
+    try {
+      this.notificador.emitirParaEquipe(companyUuid, { pedidoUuid: m.pedidoUuid, atendimentoUuid: m.atendimentoUuid });
+    } catch (e: any) {
+      console.error("[servicos] falha ao avisar a equipe", e?.message ?? e);
+    }
+  }
+
+  async execute(companyUuid: string, m: MensagemDoAtendimento): Promise<void> {
+    this.equipe(companyUuid, m);
     try {
       this.notificador.emitirParaPessoa(companyUuid, m.pessoaUuid, "atendimento:mensagem", { atendimentoUuid: m.atendimentoUuid });
       if (this.notificador.estaOnline(companyUuid, m.pessoaUuid)) return;

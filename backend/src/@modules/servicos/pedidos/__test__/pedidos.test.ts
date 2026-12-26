@@ -56,7 +56,7 @@ describe("pedidos do cliente", () => {
     upload: jest.fn(),
     download: jest.fn(),
   };
-  const notificador = { emitirParaPessoa: jest.fn(), estaOnline: jest.fn(() => false) };
+  const notificador = { emitirParaPessoa: jest.fn(), emitirParaEquipe: jest.fn(), estaOnline: jest.fn(() => false) };
   const repo = new PedidosRepository(new ConnectionHub({ database: dataSource }));
   const criar = new CriarPedidoUsecase(repo);
   const listar = new ListarMeusPedidosUsecase(repo);

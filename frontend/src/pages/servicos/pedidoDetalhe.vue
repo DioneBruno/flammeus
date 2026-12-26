@@ -94,7 +94,7 @@
       </div>
       <div class="col-12 col-md-6">
         <atendimento-pedido
-          :key="`atendimento-${pedido.status}`"
+          :versao="versaoAtendimento"
           :pedido-uuid="pedido.uuid"
           :cliente-nome="pedido.cliente.nome"
           :pode-vincular="pedido.status === 'aberto'"
@@ -103,7 +103,7 @@
       </div>
       <div class="col-12 col-md-6">
         <conversas-pedido
-          :key="`conversas-${pedido.status}`"
+          :versao="versaoConversas"
           :pedido-uuid="pedido.uuid"
           :cliente-nome="pedido.cliente.nome"
           :interessados="pedido.interessados"
@@ -143,6 +143,7 @@ import { useRoute } from "vue-router";
 import AtendimentoPedido from "src/components/servicos/AtendimentoPedido.vue";
 import ConversasPedido from "src/components/servicos/ConversasPedido.vue";
 import EscolherPrestadorDialog from "src/components/servicos/EscolherPrestadorDialog.vue";
+import { useMensagensDoPedido } from "src/@modules/servicos/tempoReal";
 import type { PedidoDetalhe } from "src/@modules/servicos/pedido.http";
 import {
   PEDIDO_STATUS,
@@ -163,6 +164,9 @@ export default defineComponent({
     const pedido = ref<PedidoDetalhe | null>(null);
     const urls = ref<Record<string, string>>({});
     const escolhendo = ref(false);
+    // Mudam quando há algo novo: cada quadro busca de novo as próprias mensagens.
+    const versaoAtendimento = ref(0);
+    const versaoConversas = ref(0);
 
     const midias = computed(() =>
       (pedido.value?.arquivos ?? []).filter((a) => urls.value[a.uuid]).map((a) => ({ ...a, url: urls.value[a.uuid] })),
@@ -201,6 +205,25 @@ export default defineComponent({
       if (atual) pedido.value = atual;
     }
 
+    /** Pedido e conversas de novo, sem travar a tela. */
+    async function atualizarTudo() {
+      if (!pedido.value) return;
+      const atual = await $service.atualizarPedido(pedido.value.uuid);
+      if (atual) pedido.value = atual;
+      versaoAtendimento.value++;
+      versaoConversas.value++;
+    }
+
+    useMensagensDoPedido($route.params.uuid as string, {
+      aoReceber: (m) => {
+        if ("atendimentoUuid" in m) versaoAtendimento.value++;
+        // Prestador novo no pedido: muda a lista de interessados e o que a equipe pode fazer.
+        else if (pedido.value?.interessados.some((i) => i.conversaUuid === m.conversaUuid)) versaoConversas.value++;
+        else void atualizarTudo();
+      },
+      aoAtualizar: () => void atualizarTudo(),
+    });
+
     /** Fecha o pedido com o prestador; a confirmação é em texto puro porque leva o nome da pessoa. */
     function vincular(prestador: { uuid: string; nome: string }) {
       const outros = (pedido.value?.interessados ?? []).filter((i) => i.uuid !== prestador.uuid);
@@ -217,7 +240,7 @@ export default defineComponent({
           if (!pedido.value) return;
           if (await $service.vincularPrestador(pedido.value.uuid, prestador.uuid)) escolhendo.value = false;
           // Mesmo com erro o pedido pode ter mudado (o cliente contratou antes, por exemplo).
-          await carregarPedido();
+          await atualizarTudo();
         })();
       });
     }
@@ -228,7 +251,7 @@ export default defineComponent({
       urls.value = Object.fromEntries(lista.map((u) => [u.uuid, u.url]));
     });
 
-    return { pedido, escolhendo, vincular, midias, enderecoEmLinha, linkMapa, linkChegada, linkRota, formatarKm, PEDIDO_STATUS, corDe, labelDe, formatarDataHora, formatarTelefone };
+    return { pedido, versaoAtendimento, versaoConversas, escolhendo, vincular, midias, enderecoEmLinha, linkMapa, linkChegada, linkRota, formatarKm, PEDIDO_STATUS, corDe, labelDe, formatarDataHora, formatarTelefone };
   },
 });
 </script>

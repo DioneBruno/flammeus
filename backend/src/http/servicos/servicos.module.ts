@@ -166,13 +166,17 @@ import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincular
     },
     { provide: PainelConversasUsecase, useFactory: (r: ConversasRepository) => new PainelConversasUsecase(r), inject: [ConversasRepository] },
     { provide: AtendimentosRepository, useFactory: (hub: ConnectionHub) => new AtendimentosRepository(hub), inject: [ConnectionHub] },
-    { provide: AppAtendimentosUsecase, useFactory: (r: AtendimentosRepository) => new AppAtendimentosUsecase(r), inject: [AtendimentosRepository] },
     {
-      provide: PainelAtendimentosUsecase,
-      useFactory: (r: AtendimentosRepository, hub: ConnectionHub, config: ConfigServicos, n: ServicosNotificador) =>
-        new PainelAtendimentosUsecase(r, new NotificarAtendimento(hub, n, new EnviarEmailUsecase(new EnviarEmailRepository(hub)), config)),
-      inject: [AtendimentosRepository, ConnectionHub, ConfigServicos, "ServicosNotificador"],
+      provide: NotificarAtendimento,
+      useFactory: (hub: ConnectionHub, config: ConfigServicos, n: ServicosNotificador) =>
+        new NotificarAtendimento(hub, n, new EnviarEmailUsecase(new EnviarEmailRepository(hub)), config),
+      inject: [ConnectionHub, ConfigServicos, "ServicosNotificador"],
     },
+    ...[AppAtendimentosUsecase, PainelAtendimentosUsecase].map((Usecase) => ({
+      provide: Usecase,
+      useFactory: (r: AtendimentosRepository, n: NotificarAtendimento) => new Usecase(r, n),
+      inject: [AtendimentosRepository, NotificarAtendimento],
+    })),
     { provide: AvisosRepository, useFactory: (hub: ConnectionHub) => new AvisosRepository(hub), inject: [ConnectionHub] },
     {
       provide: EnviarAvisosUsecase,

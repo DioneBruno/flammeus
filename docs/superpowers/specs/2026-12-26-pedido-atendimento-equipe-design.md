@@ -78,7 +78,7 @@ O horário do último e-mail fica no atendimento porque `servico_email_envios` s
 **API do app** (`/servicos/app/atendimentos`): listar, ler, responder e marcar como lidas; só o próprio participante.
 
 **Painel:** componentes próprios para chat, conversas e vínculo, para o `pedidoDetalhe.vue` não crescer demais. O painel
-não tem socket; a conversa aberta é atualizada a cada 10 segundos, como na reserva que o app já usa.
+recebe as mensagens por socket (incluído depois); sem conexão, atualiza a cada 10 segundos, como o app já faz.
 
 **App:** "Conversas" junta os atendimentos às conversas atuais; a tela do atendimento tem rota própria.
 

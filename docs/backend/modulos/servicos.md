@@ -500,6 +500,10 @@ faz polling (~10 s na conversa aberta). Recusa de autorização responde `connec
 app para de tentar até o token mudar); falha de banco/Redis responde "erro temporário" (logada; o app segue
 reconectando).
 
+**Painel.** Conecta no mesmo namespace com `auth: { token, painel: true }` e exige o mesmo das rotas do painel (token,
+usuário interno e módulo); não depende do domínio nem de cadastro de pessoa. Entra na sala da equipe da empresa e recebe
+`painel:mensagem` com `{ pedidoUuid, conversaUuid }` ou `{ pedidoUuid, atendimentoUuid }` a cada mensagem, de qualquer lado.
+
 ## Concorrência
 
 Contratar, cancelar, finalizar, avaliar e registrar "não realizado" travam o pedido com `SELECT ... FOR UPDATE`

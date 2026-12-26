@@ -44,7 +44,7 @@ let SERVICO: string;
 describe("contratar, finalizar, avaliar, não realizado e contato", () => {
   const hub = new ConnectionHub({ database: dataSource });
   const repo = new PedidosRepository(hub);
-  const notificador = { emitirParaPessoa: jest.fn(), estaOnline: jest.fn(() => false) };
+  const notificador = { emitirParaPessoa: jest.fn(), emitirParaEquipe: jest.fn(), estaOnline: jest.fn(() => false) };
   const avisos = { avisar: jest.fn(async () => {}) };
   const criar = new CriarPedidoUsecase(repo);
   const contratar = new ContratarPrestadorUsecase(repo, notificador, avisos);

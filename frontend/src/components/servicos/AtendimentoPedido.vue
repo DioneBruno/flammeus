@@ -76,7 +76,7 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, nextTick, onMounted, onUnmounted, ref, watch, type PropType } from "vue";
+import { computed, defineComponent, nextTick, onMounted, ref, watch, type PropType } from "vue";
 import BalaoMensagem from "./BalaoMensagem.vue";
 import EscolherPrestadorDialog from "./EscolherPrestadorDialog.vue";
 import type { AtendimentosDoPedido, MensagemAtendimento, PrestadorDisponivel } from "src/@modules/servicos/pedido.http";
@@ -85,8 +85,6 @@ import { ServicosService, formatarDataHora } from "src/pages/servicos/servicos.s
 /** `uuid` nulo: ainda não há conversa; ela nasce com a primeira mensagem. */
 type Aba = { chave: string; papel: "cliente" | "prestador"; nome: string; uuid: string | null; prestadorUuid: string | null; naoLidas: number };
 
-const ATUALIZAR_A_CADA_MS = 10_000;
-
 export default defineComponent({
   name: "AtendimentoPedido",
   components: { BalaoMensagem, EscolherPrestadorDialog },
@@ -94,6 +92,8 @@ export default defineComponent({
     pedidoUuid: { type: String, required: true },
     clienteNome: { type: String as PropType<string | null>, default: null },
     podeVincular: { type: Boolean, required: true },
+    /** Muda quando pode haver mensagem nova. */
+    versao: { type: Number, required: true },
   },
   emits: { vincular: (_p: { uuid: string; nome: string }) => true },
   setup(props) {
@@ -162,7 +162,8 @@ export default defineComponent({
         mensagens.value = [...mensagens.value, ...novas];
         await rolarParaOFim();
       }
-      if (novas.some((m) => !m.daEquipe && !m.lidaEm) && (await $service.marcarAtendimentoLido(props.pedidoUuid, aba.uuid))) await carregarLista();
+      // Com a aba do navegador escondida ninguém leu: fica como não lida até a pessoa voltar.
+      if (aba.naoLidas && !document.hidden && (await $service.marcarAtendimentoLido(props.pedidoUuid, aba.uuid))) await carregarLista();
     }
 
     async function anteriores() {
@@ -208,21 +209,15 @@ export default defineComponent({
       void carregarMensagens();
     });
 
-    // O painel não tem socket: atualiza sozinho enquanto a página estiver visível.
-    let relogio: ReturnType<typeof setTimeout> | null = null;
-    let montado = true;
-    async function ciclo() {
-      if (!document.hidden) {
-        await carregarLista();
-        await carregarMensagens();
-      }
-      if (montado) relogio = setTimeout(() => void ciclo(), ATUALIZAR_A_CADA_MS);
+    async function atualizar() {
+      await carregarLista();
+      await carregarMensagens();
     }
-    onMounted(() => void ciclo());
-    onUnmounted(() => {
-      montado = false;
-      if (relogio) clearTimeout(relogio);
-    });
+    onMounted(() => void atualizar());
+    watch(
+      () => props.versao,
+      () => void atualizar(),
+    );
 
     return { dados, abas, atual, aberta, mensagens, temMais, carregando, buscandoAnteriores, texto, enviando, escolhendo, caixa, anteriores, enviar, falarCom, formatarDataHora };
   },

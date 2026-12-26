@@ -354,6 +354,11 @@ export class ServicosService {
     }
   }
 
+  /** Mesmo pedido de `buscarPedido`, para atualizar a tela sem o "carregando". */
+  atualizarPedido(uuid: string) {
+    return this.semBloquear(() => this.$pedidoHttp.buscar(uuid));
+  }
+
   prestadoresDisponiveis(pedidoUuid: string, busca: string) {
     return this.semBloquear(() => this.$pedidoHttp.prestadoresDisponiveis(pedidoUuid, busca));
   }

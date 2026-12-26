@@ -2,14 +2,16 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { OnGatewayConnection, OnGatewayInit, WebSocketGateway, WebSocketServer } from "@nestjs/websockets";
 import type { Namespace, Socket } from "socket.io";
 import { ModuloEmpresaRepository } from "src/@modules/empresa/modulos/moduloEmpresaRepository";
-import { EventoServicos, ServicosNotificador } from "src/@modules/servicos/eventos/servicosEventos";
+import { EventoServicos, MensagemNoPedido, ServicosNotificador } from "src/@modules/servicos/eventos/servicosEventos";
 import { PessoasRepository } from "src/@modules/servicos/pessoas/pessoas.repository";
 import { ApiError } from "src/@modules/shared/apiError";
 import { ApiJwt } from "src/@modules/shared/apiJwt";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { exigirModulo } from "../middleware/modulo.middleware";
+import { exigirInterno } from "../middleware/perfil.middleware";
 
 const sala = (companyUuid: string, pessoaUuid: string) => `c:${companyUuid}:p:${pessoaUuid}`;
+const salaDaEquipe = (companyUuid: string) => `c:${companyUuid}:equipe`;
 
 export const ERRO_NAO_AUTORIZADO = "não autorizado";
 export const ERRO_TEMPORARIO = "erro temporário";
@@ -25,7 +27,8 @@ function ehNaoAutorizado(e: unknown): boolean {
  * Tempo real do módulo Serviços. O REST continua sendo a fonte da verdade: os eventos
  * levam só ids e status, e o app busca o resto pelas rotas que já aplicam as regras de acesso.
  * Cada pessoa tem uma sala própria por empresa; só entra nela quem passou por token,
- * domínio, módulo e cadastro de pessoa.
+ * domínio, módulo e cadastro de pessoa. O painel (`auth.painel`) entra na sala da equipe da empresa, com as mesmas
+ * exigências das rotas do painel: token, usuário interno e módulo.
  */
 @Injectable()
 @WebSocketGateway({
@@ -48,7 +51,7 @@ export class ServicosGateway implements OnGatewayInit, OnGatewayConnection, Serv
     server.use((client, next) => {
       this.autenticar(client)
         .then((destino) => {
-          client.data.sala = sala(destino.companyUuid, destino.pessoaUuid);
+          client.data.sala = destino;
           next();
         })
         .catch((e: any) => {
@@ -68,17 +71,28 @@ export class ServicosGateway implements OnGatewayInit, OnGatewayConnection, Serv
     this.server?.to(sala(companyUuid, pessoaUuid)).emit(evento, dados);
   }
 
+  emitirParaEquipe(companyUuid: string, dados: MensagemNoPedido): void {
+    this.server?.to(salaDaEquipe(companyUuid)).emit("painel:mensagem", dados);
+  }
+
   /** Online = ao menos um socket na sala, nesta instância (vários servidores pedem o adapter Redis). */
   estaOnline(companyUuid: string, pessoaUuid: string): boolean {
     return (this.server?.adapter?.rooms?.get(sala(companyUuid, pessoaUuid))?.size ?? 0) > 0;
   }
 
-  private async autenticar(client: Socket): Promise<{ companyUuid: string; pessoaUuid: string }> {
+  /** Devolve a sala em que o socket pode entrar. */
+  private async autenticar(client: Socket): Promise<string> {
     const token = client.handshake.auth?.token;
     const payload = typeof token === "string" ? ApiJwt.tokenDecoding(token) : null;
     const userUuid = payload?.user?.uuid;
     const companyUuid = payload?.company?.uuid;
     if (!userUuid || !companyUuid) throw new NaoAutorizado("token inválido");
+
+    if (client.handshake.auth?.painel === true) {
+      exigirInterno({ userPosition: payload.user.position ?? null, userRoles: payload.user.roles });
+      await exigirModulo(new ModuloEmpresaRepository(this.hub), this.hub.cache, companyUuid, "servicos");
+      return salaDaEquipe(companyUuid);
+    }
 
     if ((await this.empresaDoDominio(client)) !== companyUuid) throw new NaoAutorizado("empresa do token diferente da do domínio");
 
@@ -86,7 +100,7 @@ export class ServicosGateway implements OnGatewayInit, OnGatewayConnection, Serv
 
     const pessoa = await new PessoasRepository(this.hub).porUsuario(companyUuid, userUuid);
     if (!pessoa) throw new NaoAutorizado("usuário sem cadastro em Serviços");
-    return { companyUuid, pessoaUuid: pessoa.uuid };
+    return sala(companyUuid, pessoa.uuid);
   }
 
   /** Mesma regra do DominioMiddleware: origin, ou tenant nas plataformas electron/site/mobile. */

@@ -9,7 +9,7 @@
           <q-tab v-for="i in interessados" :key="i.conversaUuid" :name="i.conversaUuid" :label="i.nome ?? 'Prestador'" />
         </q-tabs>
         <q-separator class="q-mb-sm" />
-        <div class="mensagens scroll">
+        <div ref="caixa" class="mensagens scroll">
           <div v-if="carregando" class="text-center q-pa-md"><q-spinner color="primary" size="28px" /></div>
           <template v-else>
             <div v-if="temMais" class="text-center">
@@ -43,7 +43,7 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, ref, watch, type PropType } from "vue";
+import { computed, defineComponent, nextTick, ref, watch, type PropType } from "vue";
 import BalaoMensagem from "./BalaoMensagem.vue";
 import type { Interessado, MensagemConversa } from "src/@modules/servicos/pedido.http";
 import { ServicosService, formatarDataHora } from "src/pages/servicos/servicos.service";
@@ -55,6 +55,8 @@ export default defineComponent({
     pedidoUuid: { type: String, required: true },
     clienteNome: { type: String as PropType<string | null>, default: null },
     interessados: { type: Array as PropType<Interessado[]>, required: true },
+    /** Muda quando pode haver mensagem nova. */
+    versao: { type: Number, required: true },
   },
   setup(props) {
     const $service = new ServicosService();
@@ -64,6 +66,7 @@ export default defineComponent({
     const carregando = ref(false);
     const buscandoAnteriores = ref(false);
     const urls = ref<Record<string, string>>({});
+    const caixa = ref<HTMLElement | null>(null);
     const prestadorNome = computed(() => props.interessados.find((i) => i.conversaUuid === aberta.value)?.nome ?? "-");
 
     async function carregarUrls(lista: MensagemConversa[]) {
@@ -84,6 +87,29 @@ export default defineComponent({
       mensagens.value = pagina?.mensagens ?? [];
       temMais.value = pagina?.temMais ?? false;
       void carregarUrls(mensagens.value);
+      await rolarParaOFim();
+    }
+
+    async function rolarParaOFim() {
+      await nextTick();
+      if (caixa.value) caixa.value.scrollTop = caixa.value.scrollHeight;
+    }
+
+    /** Acrescenta o que chegou depois; só rola se a pessoa já estava no fim, para não atrapalhar a leitura. */
+    async function acrescentarNovas() {
+      const conversaUuid = aberta.value;
+      if (!conversaUuid || carregando.value) return;
+      const pagina = await $service.mensagensDaConversa(props.pedidoUuid, conversaUuid);
+      if (!pagina || aberta.value !== conversaUuid) return;
+      const conhecidas = new Set(mensagens.value.map((m) => m.uuid));
+      const novas = pagina.mensagens.filter((m) => !conhecidas.has(m.uuid));
+      if (!novas.length) return;
+      const c = caixa.value;
+      const noFim = !c || c.scrollHeight - c.scrollTop - c.clientHeight < 80;
+      if (!mensagens.value.length) temMais.value = pagina.temMais;
+      mensagens.value = [...mensagens.value, ...novas];
+      void carregarUrls(novas);
+      if (noFim) await rolarParaOFim();
     }
 
     async function anteriores() {
@@ -98,8 +124,16 @@ export default defineComponent({
     }
 
     watch(aberta, (uuid) => void abrir(uuid), { immediate: true });
+    watch(
+      () => props.versao,
+      () => {
+        // Primeiro interessado chegou com a tela aberta: abre a conversa dele.
+        if (!aberta.value) aberta.value = props.interessados[0]?.conversaUuid ?? "";
+        else void acrescentarNovas();
+      },
+    );
 
-    return { aberta, mensagens, temMais, carregando, buscandoAnteriores, urls, prestadorNome, anteriores, formatarDataHora };
+    return { aberta, mensagens, temMais, carregando, buscandoAnteriores, urls, caixa, prestadorNome, anteriores, formatarDataHora };
   },
 });
 </script>

@@ -12,9 +12,9 @@ export const MSG_ARQUIVO_INVALIDO = "Arquivo inválido";
 export const MSG_ANTES_DE_INVALIDO = "Mensagem de referência inválida";
 
 /** O outro lado, o título do pedido e o que mais for preciso para avisar quem recebeu. */
-export type MensagemGravada = { conversaUuid: string; mensagemUuid: string; destinatarioUuid: string; tituloPedido: string };
+export type MensagemGravada = { pedidoUuid: string; conversaUuid: string; mensagemUuid: string; destinatarioUuid: string; tituloPedido: string };
 
-export type ConversaDoParticipante = { uuid: string; status: ConversaStatus; tituloPedido: string; outroUuid: string };
+export type ConversaDoParticipante = { uuid: string; pedidoUuid: string; status: ConversaStatus; tituloPedido: string; outroUuid: string };
 
 export type MensagemListada = {
   uuid: string;
@@ -61,14 +61,14 @@ export class ConversasRepository {
         [randomUUID(), companyUuid, pedidoUuid, p.prestador_uuid],
       );
       const mensagemUuid = await inserirMensagem(m, companyUuid, conversa.uuid, pessoaUuid, texto, null);
-      return { conversaUuid: conversa.uuid, mensagemUuid, destinatarioUuid: p.cliente_uuid, tituloPedido: p.titulo };
+      return { pedidoUuid, conversaUuid: conversa.uuid, mensagemUuid, destinatarioUuid: p.cliente_uuid, tituloPedido: p.titulo };
     });
   }
 
   /** A conversa, se a pessoa for o cliente do pedido ou o prestador dela; senão null. */
   async doParticipante(companyUuid: string, conversaUuid: string, pessoaUuid: string): Promise<ConversaDoParticipante | null> {
     const [c] = await this.hub.database!.query(
-      `SELECT c.uuid, c.status, p.titulo, p.cliente_uuid, pr.pessoa_uuid AS prestador_pessoa_uuid
+      `SELECT c.uuid, c.pedido_uuid, c.status, p.titulo, p.cliente_uuid, pr.pessoa_uuid AS prestador_pessoa_uuid
          FROM servico_conversas c
          JOIN servico_pedidos p ON p.uuid = c.pedido_uuid AND p.company_uuid = c.company_uuid AND p.deleted_at IS NULL
          JOIN servico_prestadores pr ON pr.uuid = c.prestador_uuid AND pr.company_uuid = c.company_uuid AND pr.deleted_at IS NULL
@@ -78,6 +78,7 @@ export class ConversasRepository {
     if (!c) return null;
     return {
       uuid: c.uuid,
+      pedidoUuid: c.pedido_uuid,
       status: c.status,
       tituloPedido: c.titulo,
       outroUuid: c.cliente_uuid === pessoaUuid ? c.prestador_pessoa_uuid : c.cliente_uuid,
@@ -115,7 +116,7 @@ export class ConversasRepository {
         if (!arquivo) throw new ApiError(MSG_ARQUIVO_INVALIDO, 400);
       }
       const mensagemUuid = await inserirMensagem(m, companyUuid, conversa.uuid, autorUuid, texto, arquivoUuid);
-      return { conversaUuid: conversa.uuid, mensagemUuid, destinatarioUuid: conversa.outroUuid, tituloPedido: conversa.tituloPedido };
+      return { pedidoUuid: conversa.pedidoUuid, conversaUuid: conversa.uuid, mensagemUuid, destinatarioUuid: conversa.outroUuid, tituloPedido: conversa.tituloPedido };
     });
   }
 

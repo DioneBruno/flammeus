@@ -222,6 +222,32 @@ describe("gateway Socket.IO de Serviços", () => {
     [a, b, bDeOutraEmpresa].forEach((s) => s.close());
   });
 
+  describe("equipe (painel)", () => {
+    const daEquipe = (company: string, user: object) => ApiJwt.tokenSigning({ user: { uuid: USER_SEM_PESSOA, name: "Ana", ...user }, company: { uuid: company } });
+    const painel = (t: unknown) => ({ token: t, painel: true });
+
+    test("recebe só as mensagens dos pedidos da própria empresa, em qualquer domínio e sem cadastro de pessoa", async () => {
+      const a = conectar(painel(daEquipe(EMPRESA_A, { position: "admin", roles: [] })), { origin: "painel.example.test" });
+      const b = conectar(painel(daEquipe(EMPRESA_B, { position: "admin", roles: [] })), {});
+      const cliente = conectar({ token: token(EMPRESA_A, USER_A) }, { origin: DOM_A });
+      await Promise.all([conectado(a), conectado(b), conectado(cliente)]);
+      const recebidos: string[] = [];
+      a.onAny((e, d) => recebidos.push(`a ${e} ${d.pedidoUuid}`));
+      b.onAny((e) => recebidos.push(`b ${e}`));
+      cliente.onAny((e) => recebidos.push(`cliente ${e}`));
+      gateway.emitirParaEquipe(EMPRESA_A, { pedidoUuid: "p1", conversaUuid: "c1" });
+      await ate(() => recebidos.length > 0);
+      await esperar(200);
+      expect(recebidos).toEqual(["a painel:mensagem p1"]);
+      [a, b, cliente].forEach((s) => s.close());
+    });
+
+    test("cliente do app, token inválido ou empresa sem o módulo → não autorizado", async () => {
+      const recusados = [daEquipe(EMPRESA_A, { roles: ["usuario-externo"] }), "lixo", undefined, daEquipe(SEM_MODULO, { position: "admin", roles: [] })];
+      for (const t of recusados) expect(await erroDeConexao(conectar(painel(t), { origin: DOM_A }))).toBe("não autorizado");
+    });
+  });
+
   test("estaOnline: true com socket conectado, false depois de desconectar", async () => {
     await ate(() => !gateway.estaOnline(EMPRESA_A, PESSOA_A)); // sockets fechados por testes anteriores
     expect(gateway.estaOnline(EMPRESA_A, PESSOA_A)).toBe(false);

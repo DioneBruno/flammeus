@@ -65,7 +65,10 @@ export class PainelAtendimentosUsecase {
 
 /** Lado do cliente ou do prestador: só os próprios atendimentos; nunca recebe o nome de quem escreveu pela equipe. */
 export class AppAtendimentosUsecase {
-  constructor(private readonly repository: AtendimentosRepository) {}
+  constructor(
+    private readonly repository: AtendimentosRepository,
+    private readonly notificar: NotificarAtendimento,
+  ) {}
 
   listar(companyUuid: string, pessoaUuid: string) {
     return this.repository.daPessoa(companyUuid, pessoaUuid);
@@ -81,6 +84,7 @@ export class AppAtendimentosUsecase {
 
   async enviar(companyUuid: string, pessoaUuid: string, uuid: string, body: any) {
     const gravada = await this.repository.enviar(companyUuid, doAtendimento(uuid), { pessoaUuid }, { pessoaUuid }, textoObrigatorio(body));
+    this.notificar.equipe(companyUuid, gravada);
     return { uuid: gravada.mensagemUuid };
   }
 

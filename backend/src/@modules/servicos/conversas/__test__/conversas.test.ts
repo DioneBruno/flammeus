@@ -47,7 +47,7 @@ describe("conversas e mensagens", () => {
   const hub = new ConnectionHub({ database: dataSource });
   const pedidos = new PedidosRepository(hub);
   const criarPedido = new CriarPedidoUsecase(pedidos);
-  let notificador: { emitirParaPessoa: jest.Mock; estaOnline: jest.Mock };
+  let notificador: { emitirParaPessoa: jest.Mock; emitirParaEquipe: jest.Mock; estaOnline: jest.Mock };
   let email: { execute: jest.Mock };
   let interesse: IniciarInteresseUsecase;
   let enviar: EnviarMensagemUsecase;
@@ -86,7 +86,7 @@ describe("conversas e mensagens", () => {
 
   beforeEach(async () => {
     await limpar();
-    notificador = { emitirParaPessoa: jest.fn(), estaOnline: jest.fn(() => false) };
+    notificador = { emitirParaPessoa: jest.fn(), emitirParaEquipe: jest.fn(), estaOnline: jest.fn(() => false) };
     email = { execute: jest.fn(async () => undefined) };
     const repo = new ConversasRepository(hub);
     const notificar = new NotificarMensagem(notificador, new EmailAgrupado(hub, email, { layout: async () => ({ nomeApp: "App Teste" }) }));
@@ -123,6 +123,12 @@ describe("conversas e mensagens", () => {
     await dataSource.query(`DELETE FROM auth_users WHERE uuid = ANY($1)`, [Object.values(U)]);
     await dataSource.query(`DELETE FROM auth_companies WHERE uuid IN ($1, $2)`, [A, B]);
     await dataSource.destroy();
+  });
+
+  test("interesse e mensagens entre cliente e prestador avisam a equipe", async () => {
+    const { pedido, conversaUuid } = await conversaAberta();
+    await enviar.execute(A, P.cliente, conversaUuid, { texto: "Quanto fica?" });
+    expect(notificador.emitirParaEquipe.mock.calls).toEqual(Array(2).fill([A, { pedidoUuid: pedido, conversaUuid }]));
   });
 
   describe("interesse", () => {

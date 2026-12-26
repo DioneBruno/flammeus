@@ -14,7 +14,8 @@ export type Destinatario = { papel: "cliente" } | { papel: "prestador"; prestado
 export type Autor = { usuarioUuid: string } | { pessoaUuid: string };
 /** Onde o atendimento é procurado: pela equipe, dentro do pedido; pelo app, pela própria pessoa. */
 export type Escopo = { pedidoUuid: string } | { pessoaUuid: string };
-export type MensagemDaEquipe = { atendimentoUuid: string; mensagemUuid: string; pessoaUuid: string; tituloPedido: string };
+/** Mensagem gravada: `pessoaUuid` é sempre a pessoa atendida, mesmo quando foi ela quem escreveu. */
+export type MensagemDoAtendimento = { pedidoUuid: string; atendimentoUuid: string; mensagemUuid: string; pessoaUuid: string; tituloPedido: string };
 
 /** Dá para escrever enquanto o serviço está em andamento. */
 export const podeEscrever = (status: PedidoStatus) => status === "aberto" || status === "contratado";
@@ -40,7 +41,7 @@ export class AtendimentosRepository {
    * Primeira mensagem da equipe para a pessoa (ou mais uma, se a conversa já existe). O atendimento do pedido só começa sem
    * interessados; depois de começado, segue mesmo que alguém se interesse. O pedido fica travado: não corre com um interesse.
    */
-  async iniciar(companyUuid: string, usuarioUuid: string, pedidoUuid: string, para: Destinatario, texto: string): Promise<MensagemDaEquipe> {
+  async iniciar(companyUuid: string, usuarioUuid: string, pedidoUuid: string, para: Destinatario, texto: string): Promise<MensagemDoAtendimento> {
     return this.hub.database!.transaction(async (m) => {
       const pedido = await travarPedido(m, companyUuid, pedidoUuid, { equipe: true });
       if (pedido.status !== "aberto") throw new ApiError(MSG_PEDIDO_NAO_ABERTO, 409);
@@ -54,7 +55,7 @@ export class AtendimentosRepository {
         [randomUUID(), companyUuid, pedidoUuid, pessoaUuid, para.papel],
       );
       const mensagemUuid = await inserir(m, companyUuid, atendimento.uuid, { usuarioUuid }, texto);
-      return { atendimentoUuid: atendimento.uuid, mensagemUuid, pessoaUuid, tituloPedido: pedido.titulo };
+      return { pedidoUuid, atendimentoUuid: atendimento.uuid, mensagemUuid, pessoaUuid, tituloPedido: pedido.titulo };
     });
   }
 
@@ -124,16 +125,16 @@ export class AtendimentosRepository {
   private async obter(db: { query(sql: string, p?: any[]): Promise<any> }, companyUuid: string, uuid: string, escopo: Escopo) {
     const porPedido = "pedidoUuid" in escopo;
     const [a] = await db.query(
-      `SELECT a.uuid, a.pessoa_uuid, p.titulo, p.status
+      `SELECT a.uuid, a.pedido_uuid, a.pessoa_uuid, p.titulo, p.status
          FROM servico_atendimentos a JOIN servico_pedidos p ON p.uuid = a.pedido_uuid AND p.company_uuid = a.company_uuid AND p.deleted_at IS NULL
         WHERE a.uuid = $1 AND a.company_uuid = $2 AND a.deleted_at IS NULL AND ${porPedido ? "a.pedido_uuid" : "a.pessoa_uuid"} = $3`,
       [uuid, companyUuid, porPedido ? escopo.pedidoUuid : escopo.pessoaUuid],
     );
     if (!a) throw new ApiError(MSG_CONVERSA_NAO_ENCONTRADA, 404);
-    return { uuid: a.uuid as string, pessoaUuid: a.pessoa_uuid as string, tituloPedido: a.titulo as string, status: a.status as PedidoStatus };
+    return { uuid: a.uuid as string, pedidoUuid: a.pedido_uuid as string, pessoaUuid: a.pessoa_uuid as string, tituloPedido: a.titulo as string, status: a.status as PedidoStatus };
   }
 
-  async enviar(companyUuid: string, uuid: string, escopo: Escopo, autor: Autor, texto: string): Promise<MensagemDaEquipe> {
+  async enviar(companyUuid: string, uuid: string, escopo: Escopo, autor: Autor, texto: string): Promise<MensagemDoAtendimento> {
     return this.hub.database!.transaction(async (m) => {
       const atendimento = await this.obter(m, companyUuid, uuid, escopo);
       // Trava o pedido para não gravar depois de um cancelamento ou expiração simultâneos.
@@ -144,7 +145,7 @@ export class AtendimentosRepository {
       if (!p) throw new ApiError(MSG_PEDIDO_NAO_ENCONTRADO, 404);
       if (!podeEscrever(p.status)) throw new ApiError(MSG_CONVERSA_ENCERRADA, 409);
       const mensagemUuid = await inserir(m, companyUuid, uuid, autor, texto);
-      return { atendimentoUuid: uuid, mensagemUuid, pessoaUuid: atendimento.pessoaUuid, tituloPedido: atendimento.tituloPedido };
+      return { pedidoUuid: atendimento.pedidoUuid, atendimentoUuid: uuid, mensagemUuid, pessoaUuid: atendimento.pessoaUuid, tituloPedido: atendimento.tituloPedido };
     });
   }
 
