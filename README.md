@@ -47,10 +47,10 @@ Arquitetura, módulos (backend e frontend) e riscos conhecidos: [`docs/`](docs/R
 
 ```bash
 # Clone o repositório
-git clone https://github.com/seu-usuario/kehila.git
+git clone https://github.com/seu-usuario/flammeus.git
 
 # Acesse o diretório
-cd kehila
+cd flammeus
 
 # Instale as dependências
 # (instruções a adicionar)
@@ -63,5 +63,5 @@ Este projeto está sob a licença MIT. Veja o arquivo [LICENSE](LICENSE) para ma
 ---
 
 <div align="center">
-  Feito com propósito · kehila · קהילה
+  Feito com propósito · Flammeus
 </div>

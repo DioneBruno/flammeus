@@ -1,6 +1,6 @@
 <div align="center">
 
-# kehila - Frontend push registry.owlcode.com.br/kehila-api:latest
+# Flammeus - Frontend push registry.owlcode.com.br/kehila-api:latest
 
 </div>
 

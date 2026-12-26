@@ -25,7 +25,7 @@ cobre só a etapa 1**:
 
 ## Objetivos, não-objetivos, anti-objetivos
 
-- **Objetivo:** uma empresa do Kehila do tipo "escritório" vê **apenas** o módulo Imóveis; as
+- **Objetivo:** uma empresa do Flammeus do tipo "escritório" vê **apenas** o módulo Imóveis; as
   igrejas atuais continuam vendo exatamente o que veem hoje.
 - **Objetivo:** cadastrar proprietários e inquilinos (PF/PJ), imóveis e contratos, com histórico
   de aditivos/renovações, e ver o que vence em 30/60/90 dias e os reajustes do mês.
@@ -39,7 +39,7 @@ cobre só a etapa 1**:
 ## Decisões do usuário
 
 - Público: escritório de contabilidade opera; vários proprietários por escritório.
-- **Abordagem A:** módulo novo dentro do Kehila (mesmo backend NestJS e frontend Quasar), com
+- **Abordagem A:** módulo novo dentro do Flammeus (mesmo backend NestJS e frontend Quasar), com
   **módulos habilitados por empresa**.
 - O dinheiro é do proprietário; **sem Asaas**. Sem integração bancária no início; baixa será
   manual ou por CSV/Excel exportado do banco (etapa 2).
@@ -50,7 +50,7 @@ cobre só a etapa 1**:
 
 | | Abordagem | Troca | |
 |---|---|---|---|
-| **A** | Módulo novo no Kehila + lista de módulos por empresa (menu, rotas e backend) | Reaproveita login, dispositivo confiável, usuários e multiempresa; exige criar o controle de módulos | **Escolhida** |
+| **A** | Módulo novo no Flammeus + lista de módulos por empresa (menu, rotas e backend) | Reaproveita login, dispositivo confiável, usuários e multiempresa; exige criar o controle de módulos | **Escolhida** |
 | B | Segundo frontend no mesmo repositório, mesmo backend | Marca própria e separação limpa; dois frontends e dois deploys | — |
 | C | Sistema separado (cópia) | Liberdade total; duplica autenticação e cada correção de segurança | — |
 

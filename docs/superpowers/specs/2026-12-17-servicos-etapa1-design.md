@@ -20,7 +20,7 @@ contrata um deles; o prestador informa que terminou e o cliente avalia.
 **prioridade** para receber o aviso de pedido novo. O cliente não paga nada; o pagamento do
 serviço é combinado entre cliente e prestador, fora da plataforma.
 
-**Produto vendável:** a plataforma é um módulo do Kehila vendido a várias empresas. Cada empresa
+**Produto vendável:** a plataforma é um módulo do Flammeus vendido a várias empresas. Cada empresa
 compradora é uma `auth_companies` com o módulo `servicos` ligado, com sua marca, domínio,
 prestadores, categorias, planos e mensalidades. UmTrampo é a primeira.
 
@@ -41,7 +41,7 @@ O app de cliente/prestador precisa ser **muito simples de usar**, pensado para c
   poucos toques, e prestadores aprovados da categoria e cidade recebem aviso em ondas conforme o
   plano, conversam com ele e um é contratado, finaliza e é avaliado.
 - **Objetivo:** a equipe de cada empresa aprova prestadores, mantém categorias e planos e
-  acompanha pedidos e ocorrências pelo painel do Kehila.
+  acompanha pedidos e ocorrências pelo painel do Flammeus.
 - **Objetivo:** testar com prestadores reais antes de cobrar (por isso cobrança é etapa 2).
 - **Não-objetivos (etapa 1):** cobrança/mensalidade, bloqueio por atraso, push notification,
   apps de loja, pagamento do serviço pela plataforma, raio em km, WhatsApp.
@@ -82,7 +82,7 @@ frontend atual.
 
 | | Abordagem | Troca | |
 |---|---|---|---|
-| A | Páginas públicas no frontend atual (`/publico/...`, como o portal de eventos) | Mais rápido, reaproveita login e componentes; PWA com nome/ícone do Kehila, bundle do painel inteiro no celular, app de loja misturado com gestão de igreja | — |
+| A | Páginas públicas no frontend atual (`/publico/...`, como o portal de eventos) | Mais rápido, reaproveita login e componentes; PWA com nome/ícone do Flammeus, bundle do painel inteiro no celular, app de loja misturado com gestão de igreja | — |
 | **B** | **App Quasar separado no mesmo repositório (`app-servicos/`)** | Leve, mobile-first, marca por produto, vira app de loja limpo; começa duplicando login/HTTP/tema | **Escolhida** |
 
 ## Design

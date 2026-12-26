@@ -14,13 +14,13 @@ export class LayoutQuery {
     const layout = companyModel.layout;
     return {
       telaLogin: {
-        titulo: layout?.telaLogin?.titulo ?? "Kehila",
+        titulo: layout?.telaLogin?.titulo ?? "Flammeus",
         subTitulo: layout?.telaLogin?.subTitulo ?? "Bem-vindo",
         // null = o frontend usa a imagem padrão.
         imagemUrl: (await this.imagemLoginUrl?.gerar(layout)) ?? null,
       },
       header: {
-        titulo: layout?.header?.titulo ?? "Kehila",
+        titulo: layout?.header?.titulo ?? "Flammeus",
         subTitulo: layout?.header?.subTitulo ?? "",
       },
     };

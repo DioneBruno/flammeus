@@ -4,8 +4,8 @@ export type LayoutForm = { header: LayoutSecaoForm; telaLogin: LayoutSecaoForm }
 
 /** Padrões aplicados pelo backend (`LayoutQuery`) quando o campo está vazio. */
 export const LAYOUT_PADRAO: LayoutForm = {
-  header: { titulo: "Kehila", subTitulo: "" },
-  telaLogin: { titulo: "Kehila", subTitulo: "Bem-vindo" },
+  header: { titulo: "Flammeus", subTitulo: "" },
+  telaLogin: { titulo: "Flammeus", subTitulo: "Bem-vindo" },
 };
 
 /** Fundo da tela de login quando a empresa não enviou imagem. */

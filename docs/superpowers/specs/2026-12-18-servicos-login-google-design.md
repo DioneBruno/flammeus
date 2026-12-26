@@ -24,7 +24,7 @@ Hoje o app de Serviços só entra por código SMS. O usuário pediu a opção "E
 
 ## Anti-objetivos (seria falha mesmo funcionando)
 
-- O Google entrar numa conta que já existia só porque o e-mail bate. O Kehila tem contas de outros módulos com e-mail nunca confirmado (ex.: Portal de Eventos); juntar por e-mail reabre a tomada de conta fechada na etapa 1 (R11/R21).
+- O Google entrar numa conta que já existia só porque o e-mail bate. O Flammeus tem contas de outros módulos com e-mail nunca confirmado (ex.: Portal de Eventos); juntar por e-mail reabre a tomada de conta fechada na etapa 1 (R11/R21).
 - Contratação concluída sem celular do cliente, ou prestador sem celular.
 - Celular confirmado que já pertence a outra conta da empresa.
 

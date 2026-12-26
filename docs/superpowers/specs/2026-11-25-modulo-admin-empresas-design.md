@@ -4,7 +4,7 @@ Data: 2026-11-25 · Tamanho: projeto (design completo)
 
 ## Intenção
 
-Hoje toda empresa nova do Kehila (igreja ou escritório) é cadastrada **direto no banco**:
+Hoje toda empresa nova do Flammeus (igreja ou escritório) é cadastrada **direto no banco**:
 `auth_companies`, `auth_company_domains`, `auth_company_modulos` e o primeiro usuário em
 `auth_users` + `auth_users_companies`. O dono do sistema quer fazer isso por tela.
 

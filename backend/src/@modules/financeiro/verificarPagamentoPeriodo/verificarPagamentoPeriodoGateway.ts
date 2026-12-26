@@ -22,7 +22,7 @@ export class VerificarPagamentoPeriodoGateway {
     const baseUrl = conta.ambiente === "PROD" ? ASAAS_PROD_URL : ASAAS_SANDBOX_URL;
     const headers = {
       accept: "application/json",
-      "User-Agent": "Kehila",
+      "User-Agent": "Flammeus",
       "content-type": "application/json",
       access_token: conta.chaveApi,
     };

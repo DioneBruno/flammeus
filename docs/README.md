@@ -1,6 +1,6 @@
-# Documentação de desenvolvimento — Kehila
+# Documentação de desenvolvimento — Flammeus
 
-Guia técnico para quem vai desenvolver no Kehila (gestão de igrejas: membros, apriscos/células,
+Guia técnico para quem vai desenvolver no Flammeus (gestão de igrejas: membros, apriscos/células,
 eventos com bilheteria, financeiro, BI). Escrito a partir da leitura do código em nov/2026.
 
 ## Visão geral

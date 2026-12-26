@@ -1,7 +1,7 @@
 # Módulo BI (backend)
 
 > Catálogo de painéis/perguntas do **Metabase** e geração do token de *embedding* assinado
-> para exibi-los dentro do Kehila.
+> para exibi-los dentro do Flammeus.
 
 - Código: `backend/src/@modules/bi/` (nomes com typo: `bi.enitty.ts`, `biRepostiory.ts`)
 - HTTP: `backend/src/http/bi/` (`BiController`, base `/bi`)

@@ -1,6 +1,6 @@
 # UmTrampo · site
 
-One-pager público do UmTrampo, a primeira empresa do **módulo Serviços** do Kehila. Explica como pedir um
+One-pager público do UmTrampo, a primeira empresa do **módulo Serviços** do Flammeus. Explica como pedir um
 serviço e como trabalhar como prestador; os botões levam para o app (`app-servicos/`).
 
 HTML + CSS puros com Vite (sem framework). Fontes self-hosted via Fontsource (Bricolage Grotesque e

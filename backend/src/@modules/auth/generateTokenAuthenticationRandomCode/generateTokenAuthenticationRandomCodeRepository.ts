@@ -132,7 +132,7 @@ export class GenerateTokenAuthenticationRandomCodeRepository {
     );
     if (config?.nome_app) return config.nome_app;
     const [empresa] = await this.connectionHub.database!.query(`SELECT name FROM auth_companies WHERE uuid = $1`, [companyUuid]);
-    return empresa?.name ?? "Kehila";
+    return empresa?.name ?? "Flammeus";
   }
 
   // Limites de SMS por telefone: 1 a cada 60 s e no máximo 5 por hora. Reserva o envio quando permitido.

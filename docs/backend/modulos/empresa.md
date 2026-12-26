@@ -43,8 +43,8 @@ Todos com `JwtAuthMiddleware` + `AdminMiddleware`, sempre sobre a empresa do tok
 `auth_companies.layout` (jsonb) com fallback:
 
 ```json
-{ "telaLogin": { "titulo": "Kehila", "subTitulo": "Bem-vindo" },
-  "header":    { "titulo": "Kehila", "subTitulo": "" } }
+{ "telaLogin": { "titulo": "Flammeus", "subTitulo": "Bem-vindo" },
+  "header":    { "titulo": "Flammeus", "subTitulo": "" } }
 ```
 
 O frontend chama `/ping` no boot para descobrir se o domínio é válido e qual layout usar.

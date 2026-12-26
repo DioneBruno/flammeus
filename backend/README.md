@@ -1,6 +1,6 @@
 <div align="center">
 
-# kehila - Backend
+# Flammeus - Backend
 
 </div>
 
@@ -44,7 +44,7 @@ newgrp docker
 Dentro da pasta backend
 
 ```bash
-docker compose -p kehila -f docker-compose-dev.yml up --force-recreate
+docker compose -p flammeus -f docker-compose-dev.yml up --force-recreate
 docker exec kehila-backend npm run migration:run
 docker exec kehila-backend npm run seed:run
 ```

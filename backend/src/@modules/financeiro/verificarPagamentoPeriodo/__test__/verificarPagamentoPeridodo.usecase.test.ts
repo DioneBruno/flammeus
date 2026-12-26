@@ -94,7 +94,7 @@ describe("Deve testar VerificarPagamentoPeridodoUsecse", () => {
       `https://api.asaas.com/v3/payments?limit=100&offset=0&paymentDate[ge]=${input.dataInicial}&paymentDate[le]=${input.dataFinal}&status=RECEIVED`,
     );
     expect(getStub.args[0][1]?.headers?.access_token).toBe(apiKey);
-    expect(getStub.args[0][1]?.headers?.["User-Agent"]).toBe("Kehila");
+    expect(getStub.args[0][1]?.headers?.["User-Agent"]).toBe("Flammeus");
     expect(getStub.args[0][1]?.headers?.["content-type"]).toBe("application/json");
 
     // publishMessageStub.restore();
@@ -159,7 +159,7 @@ describe("Deve testar VerificarPagamentoPeridodoUsecse", () => {
       `https://api.asaas.com/v3/payments?limit=100&offset=0&paymentDate[ge]=${input.dataInicial}&paymentDate[le]=${input.dataFinal}&status=RECEIVED`,
     );
     expect(getStub.args[0][1]?.headers?.access_token).toBe(apiKey);
-    expect(getStub.args[0][1]?.headers?.["User-Agent"]).toBe("Kehila");
+    expect(getStub.args[0][1]?.headers?.["User-Agent"]).toBe("Flammeus");
     expect(getStub.args[0][1]?.headers?.["content-type"]).toBe("application/json");
 
     expect(verificarPagamentoStub.callCount).toBe(3);

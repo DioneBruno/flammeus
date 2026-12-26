@@ -7,7 +7,7 @@ Continua o módulo [imóveis](../../backend/modulos/imoveis.md) (etapa 1:
 
 ## Intenção
 
-O escritório de contabilidade opera o Kehila para vários proprietários (PF e PJ). Além do
+O escritório de contabilidade opera o Flammeus para vários proprietários (PF e PJ). Além do
 aluguel, cada imóvel e cada proprietário têm contas com prazo: IPTU e taxas municipais,
 condomínio, despesas de manutenção e as guias de impostos que o contador gera em outros
 sistemas (Receita, prefeitura, estado). Hoje isso fica em planilha ou na cabeça.
