@@ -1,3 +1,4 @@
+import { digitosCep } from "./cep";
 import type { Cidade } from "./cidade.http";
 import { arredondar, type Coordenadas } from "./localizacao";
 
@@ -25,6 +26,7 @@ export interface EnderecoLocalizado {
 }
 
 const URL_BUSCA = "https://nominatim.openstreetmap.org/search";
+const URL_INVERSA = "https://nominatim.openstreetmap.org/reverse";
 // A política de uso do Nominatim pede no máximo uma consulta por segundo.
 const INTERVALO_MS = 1000;
 
@@ -61,4 +63,39 @@ export async function localizarEndereco(e: EnderecoDigitado): Promise<EnderecoLo
     if (ponto) return { ponto, achouRua };
   }
   return null;
+}
+
+/** O que o mapa sabe do ponto; o que ele não sabe vem vazio. O número não vem: o do mapa costuma ser o do vizinho. */
+export interface EnderecoDoPonto {
+  cep: string;
+  logradouro: string;
+  bairro: string;
+  /** Nome e UF como estão no mapa (sem o código do IBGE). */
+  cidade: { nome: string; uf: string } | null;
+}
+
+/** Endereço do ponto no OpenStreetMap; null se não há nada ali. Rejeita se a busca não respondeu. */
+export async function enderecoDoPonto(c: Coordenadas): Promise<EnderecoDoPonto | null> {
+  const params = new URLSearchParams({
+    format: "jsonv2",
+    addressdetails: "1",
+    zoom: "18",
+    "accept-language": "pt-BR",
+    lat: String(c.latitude),
+    lon: String(c.longitude),
+  });
+  const resposta = await fetch(`${URL_INVERSA}?${params}`, { signal: AbortSignal.timeout(8000) });
+  if (!resposta.ok) throw new Error(`Nominatim respondeu ${resposta.status}`);
+  const { address: a } = (await resposta.json()) as { address?: Record<string, string> };
+  if (!a) return null;
+  const cep = digitosCep(a.postcode);
+  const nome = a.city ?? a.town ?? a.municipality ?? a.village;
+  const uf = a["ISO3166-2-lvl4"]?.replace(/^BR-/, "");
+  return {
+    cep: cep.length === 8 ? cep : "",
+    // Os mesmos limites do formulário e do backend.
+    logradouro: (a.road ?? "").slice(0, 150),
+    bairro: (a.suburb ?? a.neighbourhood ?? a.quarter ?? "").slice(0, 80),
+    cidade: nome && uf ? { nome, uf } : null,
+  };
 }

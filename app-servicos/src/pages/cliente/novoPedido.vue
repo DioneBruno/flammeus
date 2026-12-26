@@ -673,7 +673,7 @@ import type { MidiaPendente } from "src/@modules/servicos/arquivo.http";
 import { useCatalogoStore } from "src/stores/catalogo";
 import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
 import type { EnderecoDoCep } from "src/@modules/servicos/cep";
-import type { Cidade } from "src/@modules/servicos/cidade.http";
+import { cidadeHttp, type Cidade } from "src/@modules/servicos/cidade.http";
 import { formatarSegundos, liberarMidia } from "src/@modules/servicos/midia";
 import { pedidoHttp } from "src/@modules/servicos/pedido.http";
 import {
@@ -685,6 +685,7 @@ import {
   type Coordenadas,
 } from "src/@modules/servicos/localizacao";
 import {
+  enderecoDoPonto,
   textoEndereco,
   type EnderecoDigitado,
   type LocalEscolhido,
@@ -1029,13 +1030,61 @@ function aplicarChegada(escolhido: LocalEscolhido | null | undefined) {
 }
 
 async function abrirMapa() {
-  aplicarPartida(
-    await mapa.value?.abrir(
-      coordenadasDoForm(),
-      pedeTrajeto.value ? "Local de partida" : "Local do serviço",
-      { inicial: sugestaoPartida() },
-    ),
+  const anterior = enderecoPartida.value;
+  const escolhido = await mapa.value?.abrir(
+    coordenadasDoForm(),
+    pedeTrajeto.value ? "Local de partida" : "Local do serviço",
+    { inicial: sugestaoPartida() },
   );
+  aplicarPartida(escolhido);
+  // Marcado direto no mapa: a pessoa completa o endereço do ponto (que não muda), ou pula e vai só o ponto.
+  if (!escolhido || escolhido.endereco) return;
+  const { ponto } = escolhido;
+  let atendida: Cidade | null | undefined;
+  try {
+    atendida = (await pedidoHttp.cidadeDoLocal(ponto)).cidade;
+  } catch {
+    // Sem resposta, a cidade vem do mapa.
+  }
+  // Fora da área a tela já pede para ajustar o ponto.
+  if (atendida === null) return;
+  // Seguiu para a próxima etapa ou limpou o local enquanto a cidade era conferida.
+  if (passo.value !== 3 || !coordenadas.value) return;
+  enderecoPartida.value =
+    (await dialogoEndereco.value?.completar(
+      "Complete o endereço",
+      sugestaoDoPonto(ponto, atendida, anterior),
+    )) ?? null;
+}
+
+/** Endereço do ponto para o formulário; sem resposta do mapa, só a cidade atendida (se houver). */
+async function sugestaoDoPonto(
+  ponto: Coordenadas,
+  atendida: Cidade | undefined,
+  anterior: EnderecoDigitado | null,
+): Promise<Partial<EnderecoDigitado>> {
+  const achado = await enderecoDoPonto(ponto).catch(() => null);
+  const cidadeDoPonto = atendida ?? (await cidadePeloNome(achado?.cidade));
+  // Só ajustou o pino na mesma rua: o número e o complemento já digitados continuam.
+  const mesmaRua =
+    !!achado?.logradouro && achado.logradouro === anterior?.logradouro;
+  return {
+    ...(cidadeDoPonto ? { cidade: cidadeDoPonto } : {}),
+    cep: achado?.cep ?? "",
+    logradouro: achado?.logradouro ?? "",
+    bairro: achado?.bairro ?? "",
+    numero: mesmaRua ? anterior.numero : "",
+    complemento: mesmaRua ? anterior.complemento : "",
+  };
+}
+
+/** O mapa não informa o código do IBGE: acha a cidade pelo nome e pela UF. */
+async function cidadePeloNome(
+  c: { nome: string; uf: string } | null | undefined,
+): Promise<Cidade | null> {
+  if (!c) return null;
+  const lista = await cidadeHttp.buscar(c.nome).catch(() => []);
+  return lista.find((x) => x.nome === c.nome && x.uf === c.uf) ?? null;
 }
 
 async function abrirMapaChegada() {

@@ -12,11 +12,20 @@
           aria-label="Fechar"
         />
       </q-card-section>
-      <q-form @submit.prevent="localizar">
+      <q-form @submit.prevent="completando ? concluir() : localizar()">
         <q-card-section class="column q-gutter-y-sm q-pt-none">
           <div class="text-body2 text-grey-8">
-            Informe o endereço e depois confirme o ponto no mapa.
+            {{
+              completando
+                ? "Confira e complete o endereço do ponto marcado no mapa."
+                : "Informe o endereço e depois confirme o ponto no mapa."
+            }}
           </div>
+          <q-linear-progress
+            v-if="preenchendo"
+            indeterminate
+            color="primary"
+          />
           <campo-cep v-model="form.cep" @achado="preencherPeloCep" />
           <seletor-cidade
             v-model="form.cidade"
@@ -33,6 +42,7 @@
           <div class="row q-col-gutter-sm">
             <div class="col-5">
               <q-input
+                ref="campoNumero"
                 v-model="form.numero"
                 outlined
                 label="Número"
@@ -58,14 +68,20 @@
           />
         </q-card-section>
         <q-card-actions align="right" class="q-px-md q-pb-md">
-          <q-btn v-close-popup flat no-caps color="primary" label="Cancelar" />
+          <q-btn
+            v-close-popup
+            flat
+            no-caps
+            color="primary"
+            :label="completando ? 'Pular' : 'Cancelar'"
+          />
           <q-btn
             type="submit"
             unelevated
             no-caps
             color="primary"
             label="Continuar"
-            :loading="buscando"
+            :loading="buscando || preenchendo"
           />
         </q-card-actions>
       </q-form>
@@ -74,8 +90,8 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from "vue";
-import { Notify, useQuasar } from "quasar";
+import { nextTick, reactive, ref } from "vue";
+import { Notify, useQuasar, type QInput } from "quasar";
 import CampoCep from "components/CampoCep.vue";
 import SeletorCidade from "components/SeletorCidade.vue";
 import type { EnderecoDoCep } from "src/@modules/servicos/cep";
@@ -94,6 +110,11 @@ const $q = useQuasar();
 const aberto = ref(false);
 const buscando = ref(false);
 const titulo = ref("");
+/** O ponto já foi marcado no mapa: o formulário só completa o endereço, sem procurar outro ponto. */
+const completando = ref(false);
+/** Esperando o endereço do ponto para preencher os campos. */
+const preenchendo = ref(false);
+const campoNumero = ref<QInput | null>(null);
 const form = reactive({
   cep: "",
   cidade: null as Cidade | null,
@@ -103,13 +124,9 @@ const form = reactive({
   bairro: "",
 });
 let resolver: ((e: EnderecoEscolhido | null) => void) | null = null;
+let aoCompletar: ((e: EnderecoDigitado | null) => void) | null = null;
 
-/** Pede o endereço (preenchido com `inicial`); resolve com ele e o ponto achado, ou null se a pessoa desistiu. */
-function abrir(
-  rotulo: string,
-  inicial: Partial<EnderecoDigitado> | null,
-): Promise<EnderecoEscolhido | null> {
-  titulo.value = rotulo;
+function preencher(inicial: Partial<EnderecoDigitado> | null) {
   Object.assign(form, {
     cep: inicial?.cep ?? "",
     cidade: inicial?.cidade ?? null,
@@ -118,10 +135,64 @@ function abrir(
     complemento: inicial?.complemento ?? "",
     bairro: inicial?.bairro ?? "",
   });
+}
+
+function digitado(cidade: Cidade): EnderecoDigitado {
+  return {
+    cep: form.cep,
+    cidade,
+    logradouro: form.logradouro.trim(),
+    numero: form.numero.trim(),
+    complemento: form.complemento.trim(),
+    bairro: form.bairro.trim(),
+  };
+}
+
+/** Pede o endereço (preenchido com `inicial`); resolve com ele e o ponto achado, ou null se a pessoa desistiu. */
+function abrir(
+  rotulo: string,
+  inicial: Partial<EnderecoDigitado> | null,
+): Promise<EnderecoEscolhido | null> {
+  titulo.value = rotulo;
+  completando.value = false;
+  preenchendo.value = false;
+  preencher(inicial);
   aberto.value = true;
   return new Promise((resolve) => {
     resolver = resolve;
   });
+}
+
+/** Completa o endereço de um ponto já marcado, preenchido quando `busca` responder; resolve com ele, ou null se a pessoa pulou. */
+function completar(
+  rotulo: string,
+  busca: Promise<Partial<EnderecoDigitado> | null>,
+): Promise<EnderecoDigitado | null> {
+  titulo.value = rotulo;
+  completando.value = true;
+  preenchendo.value = true;
+  preencher(null);
+  aberto.value = true;
+  return new Promise((resolve) => {
+    aoCompletar = resolve;
+    void busca
+      .catch(() => null)
+      .then((achado) => {
+        // Pulou (ou reabriu) enquanto a busca respondia.
+        if (aoCompletar !== resolve) return;
+        preencher(achado);
+        preenchendo.value = false;
+        // O número é o que falta: o mapa não informa.
+        void nextTick(() => campoNumero.value?.focus());
+      });
+  });
+}
+
+function concluir() {
+  if (!form.cidade || preenchendo.value) return;
+  aoCompletar?.(digitado(form.cidade));
+  aoCompletar = null;
+  aberto.value = false;
 }
 
 /** Preenche com o endereço do CEP; número e complemento eram da rua anterior. */
@@ -131,14 +202,7 @@ function preencherPeloCep(achado: EnderecoDoCep) {
 
 async function localizar() {
   if (!form.cidade || buscando.value) return;
-  const endereco: EnderecoDigitado = {
-    cep: form.cep,
-    cidade: form.cidade,
-    logradouro: form.logradouro.trim(),
-    numero: form.numero.trim(),
-    complemento: form.complemento.trim(),
-    bairro: form.bairro.trim(),
-  };
+  const endereco = digitado(form.cidade);
   const minha = resolver;
   buscando.value = true;
   try {
@@ -175,9 +239,11 @@ function avisar(message: string) {
 function desistir() {
   resolver?.(null);
   resolver = null;
+  aoCompletar?.(null);
+  aoCompletar = null;
 }
 
-defineExpose({ abrir });
+defineExpose({ abrir, completar });
 </script>
 
 <style scoped>
