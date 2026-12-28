@@ -8,7 +8,7 @@ import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { ConfigServicos } from "src/@modules/servicos/config/configServicos";
 import { ConfigServicosRepository } from "src/@modules/servicos/config/config.repository";
 import { ArvoreRepository } from "src/@modules/servicos/arvore/arvore.repository";
-import { ArvorePublicaUsecase } from "src/@modules/servicos/arvore/arvore.usecases";
+import { ArvorePublicaUsecase, BuscarServicosUsecase } from "src/@modules/servicos/arvore/arvore.usecases";
 import { criarServicosNasCategorias } from "src/@modules/servicos/__test__/arvore.fixture";
 import { LIMITES_MIDIA } from "src/@modules/servicos/shared/servicos.tipos";
 import { GlobalErrorFilter } from "../../shared/globalErrorFilter";
@@ -108,6 +108,7 @@ describe("PublicoController /servicos/publico", () => {
         { provide: CadastrarClienteUsecase, useValue: {} },
         { provide: CadastrarClienteEmailUsecase, useValue: new CadastrarClienteEmailUsecase(new PessoasRepository(hub)) },
         { provide: ConfigServicos, useValue: configServicos },
+        { provide: BuscarServicosUsecase, useValue: new BuscarServicosUsecase(new ArvoreRepository(hub)) },
         { provide: ImagemPublicaUsecase, useValue: new ImagemPublicaUsecase(hub, storage) },
         { provide: EntrarComGoogleUsecase, useValue: new EntrarComGoogleUsecase(new GoogleRepository(hub), verificadorGoogle, configServicos) },
         { provide: GenerateTokenAuthenticationRandomCodeRepository, useValue: new GenerateTokenAuthenticationRandomCodeRepository(hub) },
@@ -224,6 +225,19 @@ describe("PublicoController /servicos/publico", () => {
         },
       ],
     });
+  });
+
+  test("busca: acha pela flag só na empresa do request; sem termo ou com termo repetido volta vazio", async () => {
+    const cat = "b0d70000-0000-4000-8000-0000000004f2";
+    await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome) VALUES ($1, $2, 'Reparos')`, [cat, EMPRESA]);
+    const servicos = await criarServicosNasCategorias([cat]);
+    await dataSource.query(`UPDATE servico_servicos SET flags = $2 WHERE uuid = $1`, [servicos[cat], ["vazamento"]]);
+    const url = "/servicos/publico/busca?termo=vazamento";
+    const res = await http().get(url).expect(200);
+    expect(res.body).toEqual([{ servicoUuid: servicos[cat], servicoNome: "Servico", caminho: "Reparos › Grupo", icone: "build" }]);
+    expect((await http(OUTRA).get(url).expect(200)).body).toEqual([]);
+    expect((await http().get("/servicos/publico/busca").expect(200)).body).toEqual([]);
+    expect((await http().get(`${url}&termo=x`).expect(200)).body).toEqual([]);
   });
 
   test("categorias: resposta estável com ETag; com If-None-Match da versão atual volta 304 sem corpo", async () => {

@@ -7,7 +7,6 @@
       </div>
       <busca-servicos
         v-if="!erro && categorias.length"
-        :arvore="categorias"
         class="busca-topo q-mt-md"
         @escolher="pedir"
         @buscando="buscando = $event"

@@ -51,7 +51,13 @@ function camposItem(body: any) {
 }
 
 function camposServico(body: any) {
-  return { ...camposItem(body), pedeTrajeto: body?.pedeTrajeto, aceitaMidia: body?.aceitaMidia };
+  return {
+    ...camposItem(body),
+    pedeTrajeto: body?.pedeTrajeto,
+    aceitaMidia: body?.aceitaMidia,
+    descricao: body?.descricao,
+    flags: body?.flags,
+  };
 }
 
 function camposPlano(body: any) {

@@ -115,6 +115,53 @@
               <q-tooltip>Renomear</q-tooltip>
             </q-btn>
             <q-btn
+              v-if="nivel === 'servico'"
+              flat
+              dense
+              round
+              size="sm"
+              icon="manage_search"
+              :color="temTextos(i) ? 'primary' : 'grey-5'"
+              :aria-label="`Descrição e flags de ${i.nome}`"
+            >
+              <q-tooltip v-if="textosDe !== i.uuid">Descrição e flags para a busca do app</q-tooltip>
+              <q-menu
+                :model-value="textosDe === i.uuid"
+                @update:model-value="(v: boolean) => (textosDe = v ? i.uuid : null)"
+                @before-show="abrirTextos(i)"
+              >
+                <div class="q-pa-md menu-figura">
+                  <q-input
+                    v-model="descricao"
+                    label="Descrição"
+                    type="textarea"
+                    filled
+                    autogrow
+                    autofocus
+                    maxlength="500"
+                    counter
+                  />
+                  <q-select
+                    v-model="flags"
+                    label="Flags"
+                    class="q-mt-sm"
+                    filled
+                    multiple
+                    use-chips
+                    use-input
+                    hide-dropdown-icon
+                    input-debounce="0"
+                    hint="Outras palavras que o cliente usaria. Separe por vírgula e tecle Enter."
+                    @new-value="incluirFlag"
+                    @input-value="(v: string) => (flagDigitada = v)"
+                  />
+                  <div class="row justify-end q-mt-md">
+                    <q-btn flat dense no-caps color="primary" icon="check" label="Salvar" @click="salvarTextos(i)" />
+                  </div>
+                </div>
+              </q-menu>
+            </q-btn>
+            <q-btn
               v-for="o in opcoes"
               :key="o.campo"
               flat
@@ -180,7 +227,7 @@
 import { computed, defineComponent, nextTick, ref } from "vue";
 import type { PropType } from "vue";
 import { VueDraggableNext as draggable } from "vue-draggable-next";
-import type { MudancaItem, NivelCatalogo, NoCatalogo } from "src/@modules/servicos/categoria.http";
+import type { MudancaItem, NivelCatalogo, NoCatalogo, ServicoNo } from "src/@modules/servicos/categoria.http";
 
 type CampoOpcao = "mostrarNoInicio" | "pedeTrajeto" | "aceitaMidia";
 type Opcao = { campo: CampoOpcao; icone: string; nome: string; dica: string };
@@ -194,6 +241,10 @@ const OPCOES_SERVICO: Opcao[] = [
   { campo: "pedeTrajeto", icone: "route", nome: "Trajeto", dica: "O cliente marca partida e chegada, e o pedido mostra os km." },
   { campo: "aceitaMidia", icone: "perm_media", nome: "Mídia", dica: "O pedido aceita áudio, fotos e vídeos." },
 ];
+
+/** Limites da API. */
+const FLAGS_MAXIMO = 30;
+const FLAG_MAXIMA = 40;
 
 /** Uma coluna do catálogo (categorias, grupos ou serviços), com edição direta. Quem salva é a página. */
 export default defineComponent({
@@ -233,6 +284,12 @@ export default defineComponent({
     const menu = ref<string | null>(null);
     const icone = ref("");
     const novo = ref("");
+    /** Serviço com o menu de descrição e flags aberto. */
+    const textosDe = ref<string | null>(null);
+    const descricao = ref<string | null>("");
+    const flags = ref<string[]>([]);
+    /** Flag ainda no campo, sem Enter: também é salva. */
+    const flagDigitada = ref("");
 
     const navegavel = computed(() => props.nivel !== "servico");
     const opcoes = computed<Opcao[]>(() => [
@@ -290,6 +347,43 @@ export default defineComponent({
       if (valor !== i.icone) emit("alterar", i, { icone: valor });
     }
 
+    function temTextos(i: NoCatalogo) {
+      const { descricao: d, flags: f } = i as ServicoNo;
+      return !!d || !!f?.length;
+    }
+
+    function abrirTextos(i: NoCatalogo) {
+      const s = i as ServicoNo;
+      descricao.value = s.descricao ?? "";
+      flags.value = [...(s.flags ?? [])];
+      flagDigitada.value = "";
+    }
+
+    /** Acrescenta as flags separadas por vírgula, sem repetir (maiúsculas não contam), nos limites da API. */
+    function comFlags(atuais: string[], texto: string) {
+      const lista = [...atuais];
+      for (const f of texto.split(",").map((t) => t.trim().slice(0, FLAG_MAXIMA).trim())) {
+        if (f && !lista.some((x) => x.toLowerCase() === f.toLowerCase())) lista.push(f);
+      }
+      return lista.slice(0, FLAGS_MAXIMO);
+    }
+
+    function incluirFlag(texto: string, feito: (item?: string) => void) {
+      flags.value = comFlags(flags.value, texto);
+      feito();
+    }
+
+    function salvarTextos(i: NoCatalogo) {
+      const s = i as ServicoNo;
+      const novaDescricao = descricao.value?.trim() || null;
+      const novasFlags = comFlags(flags.value, flagDigitada.value);
+      textosDe.value = null;
+      const mudanca: MudancaItem = {};
+      if (novaDescricao !== (s.descricao ?? null)) mudanca.descricao = novaDescricao;
+      if (novasFlags.join() !== (s.flags ?? []).join()) mudanca.flags = novasFlags;
+      if (Object.keys(mudanca).length) emit("alterar", i, mudanca);
+    }
+
     function incluir() {
       const valor = novo.value.trim();
       if (!valor) return;
@@ -318,6 +412,14 @@ export default defineComponent({
       menu,
       icone,
       novo,
+      textosDe,
+      descricao,
+      flags,
+      flagDigitada,
+      temTextos,
+      abrirTextos,
+      incluirFlag,
+      salvarTextos,
       navegavel,
       opcoes,
       ativo,

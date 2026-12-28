@@ -28,7 +28,6 @@
         </div>
         <template v-else>
           <busca-servicos
-            :arvore="categorias"
             class="q-mb-md"
             @escolher="escolherServico"
             @buscando="buscando = $event"

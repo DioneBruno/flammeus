@@ -122,7 +122,7 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, defineComponent, nextTick, onBeforeUnmount, onMounted, ref, toRaw } from "vue";
 import { useQuasar } from "quasar";
 import TokenDecode from "src/@modules/auth/tokenDecode";
 import type {
@@ -209,7 +209,8 @@ export default defineComponent({
 
     function valorAtual(item: NoCatalogo, campo: string): unknown {
       const chave = campo === "ativo" && "ativa" in item ? "ativa" : campo;
-      return (item as unknown as Record<string, unknown>)[chave];
+      // Sem o proxy do Vue, para comparar listas (flags) por referência.
+      return toRaw((item as unknown as Record<string, unknown>)[chave]);
     }
 
     /** Mostra a mudança na hora e salva; se falhar, volta o que ninguém mudou de novo nesse meio-tempo. */
@@ -267,7 +268,16 @@ export default defineComponent({
         // Os mesmos padrões do backend: grupo novo fica fora do início; categoria e serviço entram.
         if (nivel === "categoria") itens.value.push({ ...base, ativa: true, mostrarNoInicio: true, grupos: [] });
         else if (nivel === "grupo") paiCategoria?.grupos.push({ ...base, ativo: true, mostrarNoInicio: false, servicos: [] });
-        else paiGrupo?.servicos.push({ ...base, ativo: true, mostrarNoInicio: true, pedeTrajeto: false, aceitaMidia: true });
+        else
+          paiGrupo?.servicos.push({
+            ...base,
+            ativo: true,
+            mostrarNoInicio: true,
+            pedeTrajeto: false,
+            aceitaMidia: true,
+            descricao: null,
+            flags: [],
+          });
         await nextTick();
         document.querySelector(`[data-uuid="${uuid}"]`)?.scrollIntoView({ block: "nearest" });
       });

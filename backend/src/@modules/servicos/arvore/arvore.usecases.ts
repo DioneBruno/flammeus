@@ -17,6 +17,7 @@ import {
   PARAMETROS_PADRAO,
   ParametrosServico,
   ServicoDados,
+  TextosBusca,
   MSG_SERVICO_NAO_ENCONTRADO,
 } from "./arvore.repository";
 
@@ -32,15 +33,20 @@ export type ItemInput = {
 type TipoItem = "grupo" | "servico";
 export type IncluirGrupoInput = ItemInput & { categoriaUuid?: unknown };
 export type ParametrosInput = { pedeTrajeto?: unknown; aceitaMidia?: unknown };
-export type IncluirServicoInput = ItemInput & ParametrosInput & { grupoUuid?: unknown };
+export type TextosInput = { descricao?: unknown; flags?: unknown };
+export type IncluirServicoInput = ItemInput & ParametrosInput & TextosInput & { grupoUuid?: unknown };
 export type AlterarItemInput = ItemInput & { uuid?: unknown };
-export type AlterarServicoInput = AlterarItemInput & ParametrosInput;
+export type AlterarServicoInput = AlterarItemInput & ParametrosInput & TextosInput;
 export type DeletarItemInput = { companyUuid: string; uuid?: unknown };
 export type ItemCriado = ItemDados & { uuid: string };
 
 const MSG_NOME_GRUPO = "Nome do grupo deve ter entre 1 e 80 caracteres";
 const MSG_NOME_SERVICO = "Nome do serviço deve ter entre 1 e 80 caracteres";
 const NOME_MAXIMO = 80;
+const DESCRICAO_MAXIMA = 500;
+const FLAGS_MAXIMO = 30;
+const FLAG_MAXIMA = 40;
+const TERMO_MINIMO = 2;
 const ORDEM_MINIMA = -32768;
 const ORDEM_MAXIMA = 32767;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -82,6 +88,35 @@ function parametros(input: ParametrosInput, atual: ParametrosServico): Parametro
   return {
     pedeTrajeto: input.pedeTrajeto === undefined ? atual.pedeTrajeto : validarBooleano(input.pedeTrajeto, "pedeTrajeto"),
     aceitaMidia: input.aceitaMidia === undefined ? atual.aceitaMidia : validarBooleano(input.aceitaMidia, "aceitaMidia"),
+  };
+}
+
+function validarDescricao(valor: unknown): string | null {
+  if (valor === null || valor === "") return null;
+  if (typeof valor !== "string" || valor.trim().length > DESCRICAO_MAXIMA) {
+    throw new ApiError(`Descrição deve ter no máximo ${DESCRICAO_MAXIMA} caracteres`);
+  }
+  return valor.trim() || null;
+}
+
+/** Lista de palavras-chave: tira espaços, vazias e repetidas (sem diferenciar maiúsculas). */
+function validarFlags(valor: unknown): string[] {
+  if (!Array.isArray(valor) || valor.some((f) => typeof f !== "string")) throw new ApiError("Flags deve ser uma lista de textos");
+  const porChave = new Map<string, string>();
+  for (const bruta of valor as string[]) {
+    const flag = bruta.trim();
+    if (flag.length > FLAG_MAXIMA) throw new ApiError(`Cada flag deve ter no máximo ${FLAG_MAXIMA} caracteres`);
+    if (flag && !porChave.has(flag.toLowerCase())) porChave.set(flag.toLowerCase(), flag);
+  }
+  if (porChave.size > FLAGS_MAXIMO) throw new ApiError(`O serviço pode ter no máximo ${FLAGS_MAXIMO} flags`);
+  return [...porChave.values()];
+}
+
+/** Campo ausente mantém o valor `atual` (vazio, ao incluir). */
+function textosBusca(input: TextosInput, atual: TextosBusca): TextosBusca {
+  return {
+    descricao: input.descricao === undefined ? atual.descricao : validarDescricao(input.descricao),
+    flags: input.flags === undefined ? atual.flags : validarFlags(input.flags),
   };
 }
 
@@ -203,6 +238,54 @@ export class ArvorePublicaUsecase {
   }
 }
 
+export type ResultadoBusca = {
+  servicoUuid: string;
+  servicoNome: string;
+  /** "Categoria › Grupo" */
+  caminho: string;
+  /** Ícone do serviço, ou o do grupo, ou o da categoria. */
+  icone: string;
+};
+
+function normalizarBusca(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+/**
+ * Busca do app nos serviços visíveis, sem diferenciar acento e maiúscula. O campo casa quando tem todas as palavras do
+ * termo. Vem primeiro quem casou pelo nome, depois pelas flags, pela descrição e pelo grupo/categoria; no empate, a
+ * ordem da árvore. Filtra em memória: o catálogo tem poucas centenas de serviços e o banco não tem `unaccent`.
+ */
+export class BuscarServicosUsecase {
+  constructor(readonly repo: ArvoreRepository) {}
+  async execute(companyUuid: string, termo: string): Promise<ResultadoBusca[]> {
+    exigirEmpresa(companyUuid);
+    const normalizado = normalizarBusca(termo);
+    if (normalizado.length < TERMO_MINIMO) return [];
+    const palavras = normalizado.split(/\s+/);
+    const casa = (texto: string) => {
+      const alvo = normalizarBusca(texto);
+      return palavras.every((p) => alvo.includes(p));
+    };
+    const porCampo: ResultadoBusca[][] = [[], [], [], []];
+    for (const c of await this.repo.arvore(companyUuid, true)) {
+      for (const g of c.grupos) {
+        const caminho = `${c.nome} › ${g.nome}`;
+        for (const s of g.servicos) {
+          const campo = [s.nome, s.flags.join(" "), s.descricao ?? "", caminho].findIndex(casa);
+          if (campo < 0) continue;
+          porCampo[campo].push({ servicoUuid: s.uuid, servicoNome: s.nome, caminho, icone: s.icone || g.icone || c.icone || "build" });
+        }
+      }
+    }
+    return porCampo.flat();
+  }
+}
+
 export class IncluirGrupoUsecase {
   constructor(readonly repo: ArvoreRepository) {}
   async execute(input: IncluirGrupoInput): Promise<ItemCriado> {
@@ -239,7 +322,7 @@ export class IncluirServicoUsecase {
   async execute(input: IncluirServicoInput): Promise<ServicoDados & { uuid: string; ligados: number }> {
     exigirEmpresa(input.companyUuid);
     const grupoUuid = garantirUuid(input.grupoUuid, MSG_GRUPO_NAO_ENCONTRADO);
-    const dados: ServicoDados = { ...(await dadosNovos(this.repo, input, "servico", MSG_NOME_SERVICO)), ...parametros(input, PARAMETROS_PADRAO) };
+    const dados: ServicoDados = { ...(await dadosNovos(this.repo, input, "servico", MSG_NOME_SERVICO)), ...parametros(input, PARAMETROS_PADRAO), ...textosBusca(input, { descricao: null, flags: [] }) };
     const { uuid, ligados } = await this.repo.incluirServico(input.companyUuid, grupoUuid, dados);
     return { uuid, ...dados, ligados };
   }
@@ -255,6 +338,7 @@ export class AlterarServicoUsecase {
     await this.repo.alterarServico(input.companyUuid, uuid, {
       ...(await dadosAlterados(this.repo, input, atual, "servico", MSG_NOME_SERVICO)),
       ...parametros(input, atual),
+      ...textosBusca(input, atual),
     });
   }
 }

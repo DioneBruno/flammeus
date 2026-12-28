@@ -10,6 +10,7 @@ import {
   AlterarServicoUsecase,
   ArvorePainelUsecase,
   ArvorePublicaUsecase,
+  BuscarServicosUsecase,
   DeletarGrupoUsecase,
   DeletarServicoUsecase,
   IncluirGrupoUsecase,
@@ -26,7 +27,7 @@ const NOME_USER = "Usuário Servicos Arvore";
 /** Sem imagem: grupo fora do início e serviço dentro (os padrões ao incluir). */
 const GRUPO_PUBLICO = { imagemUrl: null, mostrarNoInicio: false };
 const SERVICO_PUBLICO = { imagemUrl: null, mostrarNoInicio: true };
-const SERVICO_PAINEL = { ...SERVICO_PUBLICO, imagemArquivoUuid: null };
+const SERVICO_PAINEL = { ...SERVICO_PUBLICO, imagemArquivoUuid: null, descricao: null, flags: [] };
 
 const TABELAS = [
   "servico_pedidos",
@@ -100,6 +101,7 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
   const deletarCategoria = new DeletarCategoriaUsecase(categorias);
   const painel = new ArvorePainelUsecase(repo, storage);
   const publica = new ArvorePublicaUsecase(repo);
+  const buscar = new BuscarServicosUsecase(repo);
   const incluirGrupo = new IncluirGrupoUsecase(repo);
   const alterarGrupo = new AlterarGrupoUsecase(repo);
   const deletarGrupo = new DeletarGrupoUsecase(repo);
@@ -312,6 +314,8 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
       mostrarNoInicio: true,
       pedeTrajeto: false,
       aceitaMidia: true,
+      descricao: null,
+      flags: [],
       ligados: 0,
     });
     expect(await erro(() => incluirServico.execute({ companyUuid: A, grupoUuid, nome: "tomada" }))).toEqual({
@@ -395,6 +399,82 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
       aceitaMidia: false,
     });
     expect(await repo.servicoVisivel(A, passageiro)).toMatchObject({ pedeTrajeto: true, aceitaMidia: false });
+  });
+
+  test("serviço: descrição e flags ao incluir e alterar (parcial); não saem na árvore pública", async () => {
+    const { grupoUuid } = await criarArvore(A, { servicos: 0 });
+    const criado = await incluirServico.execute({
+      companyUuid: A,
+      grupoUuid,
+      nome: "Chuveiro",
+      descricao: "  Troca de resistência  ",
+      flags: [" banho frio ", "Banho Frio", "", "curto"],
+    });
+    expect(criado).toMatchObject({ descricao: "Troca de resistência", flags: ["banho frio", "curto"] });
+    const noPainel = async () => (await painel.execute(A))[0].grupos[0].servicos[0];
+    await alterarServico.execute({ companyUuid: A, uuid: criado.uuid, nome: "Chuveiro elétrico" });
+    expect(await noPainel()).toMatchObject({ nome: "Chuveiro elétrico", descricao: "Troca de resistência", flags: ["banho frio", "curto"] });
+    await alterarServico.execute({ companyUuid: A, uuid: criado.uuid, descricao: "" });
+    expect(await noPainel()).toMatchObject({ descricao: null, flags: ["banho frio", "curto"] });
+    await alterarServico.execute({ companyUuid: A, uuid: criado.uuid, flags: [] });
+    expect(await noPainel()).toMatchObject({ flags: [] });
+    const [publico] = (await publica.execute(A))[0].grupos[0].servicos;
+    expect(publico).not.toHaveProperty("descricao");
+    expect(publico).not.toHaveProperty("flags");
+    for (const corpo of [
+      { descricao: "x".repeat(501) },
+      { descricao: 5 },
+      { flags: "curto" },
+      { flags: [1] },
+      { flags: ["x".repeat(41)] },
+      { flags: Array.from({ length: 31 }, (_, i) => `f${i}`) },
+    ]) {
+      expect(await erro(() => alterarServico.execute({ companyUuid: A, uuid: criado.uuid, ...corpo }))).toMatchObject({ status: 400 });
+    }
+  });
+
+  describe("busca de serviços", () => {
+    const nomes = async (termo: string, company = A) => (await buscar.execute(company, termo)).map((r) => r.servicoNome);
+
+    async function cenario() {
+      const casa = await categoria("Casa");
+      const eletrica = await grupo(casa, "Elétrica");
+      const incluir = async (nome: string, extra: object = {}) =>
+        (await incluirServico.execute({ companyUuid: A, grupoUuid: eletrica, nome, ...extra })).uuid;
+      await incluir("Disjuntor", { ordem: 1, descricao: "Resolve curto na instalação" });
+      await incluir("Tomada", { ordem: 2, flags: ["Curto-circuito", "não liga"] });
+      const curto = await incluir("Conserto de curto", { ordem: 3, icone: "bolt" });
+      await incluir("Curto desligado", { ordem: 4, ativo: false });
+      return { curto, eletrica };
+    }
+
+    test("procura em nome, flags, descrição e caminho, nesta ordem, sem acento nem maiúscula", async () => {
+      const { curto } = await cenario();
+      expect(await nomes("CURTO")).toEqual(["Conserto de curto", "Tomada", "Disjuntor"]);
+      expect(await nomes("nao liga")).toEqual(["Tomada"]);
+      expect(await nomes("instalacao")).toEqual(["Disjuntor"]);
+      expect(await nomes("eletrica")).toEqual(["Disjuntor", "Tomada", "Conserto de curto"]);
+      expect((await buscar.execute(A, "conserto"))[0]).toEqual({
+        servicoUuid: curto,
+        servicoNome: "Conserto de curto",
+        caminho: "Casa › Elétrica",
+        icone: "bolt",
+      });
+    });
+
+    test("aceita as palavras fora de sequência", async () => {
+      await cenario();
+      expect(await nomes("curto  conserto")).toEqual(["Conserto de curto"]);
+      expect(await nomes("curto geladeira")).toEqual([]);
+    });
+
+    test("vazio: menos de 2 letras, outra empresa e grupo inativo", async () => {
+      const { eletrica } = await cenario();
+      expect(await nomes(" c ")).toEqual([]);
+      expect(await nomes("curto", B)).toEqual([]);
+      await alterarGrupo.execute({ companyUuid: A, uuid: eletrica, ativo: false });
+      expect(await nomes("curto")).toEqual([]);
+    });
   });
 
   test("exclusões: categoria com grupo e grupo com serviço são recusados; vazios são excluídos", async () => {

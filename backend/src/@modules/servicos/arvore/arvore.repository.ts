@@ -22,13 +22,15 @@ export type ItemDados = { nome: string; icone: string | null; ordem: number; ati
 /** Parâmetros do serviço que mudam o pedido: trajeto (partida, chegada e km) e mídia (áudio, fotos e vídeos). */
 export type ParametrosServico = { pedeTrajeto: boolean; aceitaMidia: boolean };
 export const PARAMETROS_PADRAO: ParametrosServico = { pedeTrajeto: false, aceitaMidia: true };
-export type ServicoDados = ItemDados & ParametrosServico;
+/** Textos que só servem à busca do app e ao painel (não saem na árvore pública). `flags`: palavras-chave. */
+export type TextosBusca = { descricao: string | null; flags: string[] };
+export type ServicoDados = ItemDados & ParametrosServico & TextosBusca;
 /** Como sai do banco: `imagemPath` é o caminho no storage (só para gerar a URL; não sai na API). */
 type ItemNoComCaminho = ItemDados & { uuid: string; imagemPath: string | null };
-export type ServicoNoComCaminho = ItemNoComCaminho & ParametrosServico;
+export type ServicoNoComCaminho = ItemNoComCaminho & ParametrosServico & TextosBusca;
 export type GrupoNoComCaminho = ItemNoComCaminho & { servicos: ServicoNoComCaminho[] };
 type ItemNo = ItemDados & { uuid: string; imagemUrl: string | null };
-export type ServicoNo = ItemNo & ParametrosServico;
+export type ServicoNo = ItemNo & ParametrosServico & TextosBusca;
 export type GrupoNo = ItemNo & { servicos: ServicoNo[] };
 export type CategoriaNo = CategoriaComImagem & { grupos: GrupoNo[] };
 /** Como sai do banco: o caminho da imagem vira URL assinada nos usecases. */
@@ -80,7 +82,7 @@ type LinhaItem = {
 /** Colunas de grupo/serviço (alias i) com o caminho da imagem confirmada (alias a). */
 const COLUNAS_ITEM = `i.uuid, i.nome, i.icone, i.ordem, i.ativo, i.imagem_arquivo_uuid, i.mostrar_no_inicio, a.path AS imagem_path`;
 const JOIN_IMAGEM_ITEM = `LEFT JOIN servico_arquivos a ON a.uuid = i.imagem_arquivo_uuid AND a.company_uuid = i.company_uuid AND a.confirmado AND a.deleted_at IS NULL`;
-type LinhaServico = LinhaItem & { pede_trajeto: boolean; aceita_midia: boolean };
+type LinhaServico = LinhaItem & { pede_trajeto: boolean; aceita_midia: boolean; descricao: string | null; flags: string[] };
 
 /** Serviço visível: ele, o grupo e a categoria ativos e não excluídos (alias s, g, c). */
 export const JOIN_VISIVEL = `JOIN servico_grupos g ON g.uuid = s.grupo_uuid AND g.company_uuid = s.company_uuid AND g.ativo AND g.deleted_at IS NULL
@@ -107,7 +109,13 @@ function mapearItem(linha: LinhaItem): ItemNoComCaminho {
 }
 
 function mapearServico(linha: LinhaServico): ServicoNoComCaminho {
-  return { ...mapearItem(linha), pedeTrajeto: linha.pede_trajeto, aceitaMidia: linha.aceita_midia };
+  return {
+    ...mapearItem(linha),
+    pedeTrajeto: linha.pede_trajeto,
+    aceitaMidia: linha.aceita_midia,
+    descricao: linha.descricao,
+    flags: linha.flags,
+  };
 }
 
 function agruparPorPai<L extends LinhaItem, T>(linhas: L[], mapear: (linha: L) => T): Map<string, T[]> {
@@ -172,7 +180,7 @@ export class ArvoreRepository {
       [companyUuid],
     );
     const servicos: LinhaServico[] = await this.hub.database!.query(
-      `SELECT ${COLUNAS_ITEM}, i.grupo_uuid AS pai_uuid, i.pede_trajeto, i.aceita_midia FROM servico_servicos i ${JOIN_IMAGEM_ITEM}
+      `SELECT ${COLUNAS_ITEM}, i.grupo_uuid AS pai_uuid, i.pede_trajeto, i.aceita_midia, i.descricao, i.flags FROM servico_servicos i ${JOIN_IMAGEM_ITEM}
        WHERE i.company_uuid = $1 AND i.deleted_at IS NULL ${filtroItem} ORDER BY i.ordem, i.nome, i.uuid`,
       [companyUuid],
     );
@@ -214,11 +222,19 @@ export class ArvoreRepository {
 
   async buscarServico(companyUuid: string, uuid: string): Promise<ServicoDados | null> {
     const [linha] = await this.hub.database!.query(
-      `SELECT nome, icone, ordem, ativo, imagem_arquivo_uuid, mostrar_no_inicio, pede_trajeto, aceita_midia
+      `SELECT nome, icone, ordem, ativo, imagem_arquivo_uuid, mostrar_no_inicio, pede_trajeto, aceita_midia, descricao, flags
        FROM servico_servicos WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL`,
       [companyUuid, uuid],
     );
-    return linha ? { ...mapearDados(linha), pedeTrajeto: linha.pede_trajeto, aceitaMidia: linha.aceita_midia } : null;
+    return linha
+      ? {
+          ...mapearDados(linha),
+          pedeTrajeto: linha.pede_trajeto,
+          aceitaMidia: linha.aceita_midia,
+          descricao: linha.descricao,
+          flags: linha.flags,
+        }
+      : null;
   }
 
   /** Trava a categoria (FOR SHARE) para não incluir grupo numa categoria sendo excluída. */
@@ -257,7 +273,7 @@ export class ArvoreRepository {
     const [linhas] = await this.hub
       .database!.query(
         `UPDATE servico_servicos SET nome = $3, ordem = $4, ativo = $5, pede_trajeto = $6, aceita_midia = $7, icone = $8,
-           imagem_arquivo_uuid = $9, mostrar_no_inicio = $10, updated_at = now()
+           imagem_arquivo_uuid = $9, mostrar_no_inicio = $10, descricao = $11, flags = $12, updated_at = now()
          WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL RETURNING uuid`,
         [
           companyUuid,
@@ -270,6 +286,8 @@ export class ArvoreRepository {
           dados.icone,
           dados.imagemArquivoUuid,
           dados.mostrarNoInicio,
+          dados.descricao,
+          dados.flags,
         ],
       )
       .catch((e: unknown) => lancarDuplicado(e, MSG_SERVICO_DUPLICADO));
@@ -307,8 +325,9 @@ export class ArvoreRepository {
       if (!grupo) throw new ApiError(MSG_GRUPO_NAO_ENCONTRADO, 404);
       await manager
         .query(
-          `INSERT INTO servico_servicos (uuid, company_uuid, grupo_uuid, nome, ordem, ativo, pede_trajeto, aceita_midia, icone, imagem_arquivo_uuid, mostrar_no_inicio)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+          `INSERT INTO servico_servicos (uuid, company_uuid, grupo_uuid, nome, ordem, ativo, pede_trajeto, aceita_midia, icone, imagem_arquivo_uuid, mostrar_no_inicio,
+             descricao, flags)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
           [
             uuid,
             companyUuid,
@@ -321,6 +340,8 @@ export class ArvoreRepository {
             dados.icone,
             dados.imagemArquivoUuid,
             dados.mostrarNoInicio,
+            dados.descricao,
+            dados.flags,
           ],
         )
         .catch((e: unknown) => lancarDuplicado(e, MSG_SERVICO_DUPLICADO));

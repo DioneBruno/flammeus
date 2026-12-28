@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Post, Query, Req, Res } from "@nestjs/common";
 import type { Response } from "express";
+import { BuscarServicosUsecase } from "src/@modules/servicos/arvore/arvore.usecases";
 import { buscarCidades } from "src/@modules/servicos/cidades/cidades";
 import { ConfigServicos } from "src/@modules/servicos/config/configServicos";
 import { CadastrarClienteEmailUsecase, CadastrarClienteUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
@@ -18,6 +19,7 @@ export class PublicoController {
     readonly entrarComGoogle: EntrarComGoogleUsecase,
     readonly tokens: GenerateTokenAuthenticationRandomCodeRepository,
     readonly aparelhos: TrustedDeviceUsecase,
+    readonly buscarServicos: BuscarServicosUsecase,
   ) {}
 
   @Get("cidades")
@@ -35,6 +37,12 @@ export class PublicoController {
     res.setHeader("Cache-Control", "no-cache");
     res.vary("Origin").vary("Tenant").vary("Platform");
     return res.status(200).json(arvore);
+  }
+
+  /** Busca de serviços do app: `termo` com menos de 2 letras volta vazio. */
+  @Get("busca")
+  async busca(@Req() req: any, @Query("termo") termo: string, @Res() res: Response) {
+    return res.status(200).json(await this.buscarServicos.execute(req.companyUuid, texto(termo)));
   }
 
   @Get("layout")

@@ -7,7 +7,6 @@
     >
       <busca-servicos
         v-if="catalogo.categorias.length"
-        :arvore="catalogo.categorias"
         class="busca-topo q-mt-md"
         @escolher="pedirServico"
         @buscando="buscando = $event"

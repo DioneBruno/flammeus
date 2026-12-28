@@ -1,5 +1,6 @@
-// Sem Vue/Quasar de propósito: dá para testar com node direto (o import abaixo é só de tipo).
-import type { CategoriaPublica } from "./categoria.http";
+import AxiosAdapter from "../http/axiosAdapter";
+
+const http = new AxiosAdapter();
 
 export interface ResultadoBusca {
   servicoUuid: string;
@@ -10,37 +11,10 @@ export interface ResultadoBusca {
   icone: string;
 }
 
-export function normalizarBusca(texto: string) {
-  return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-}
-
 /**
- * Procura no nome do serviço, do grupo e da categoria (sem acento/maiúscula). Casar um grupo ou uma categoria
- * traz todos os serviços dele. Quem casou pelo nome do serviço vem primeiro; o resto, na ordem da árvore.
+ * Busca na API por nome, flags, descrição, grupo e categoria (sem diferenciar acento e maiúscula), já na ordem de
+ * relevância. `sinal` cancela a requisição; quem chama mostra o erro.
  */
-export function buscarServicos(
-  arvore: (Pick<CategoriaPublica, "nome" | "grupos"> & { icone?: string | null })[],
-  termo: string,
-): ResultadoBusca[] {
-  const t = normalizarBusca(termo ?? "");
-  if (t.length < 2) return [];
-  const peloNome: ResultadoBusca[] = [];
-  const peloCaminho: ResultadoBusca[] = [];
-  for (const categoria of arvore) {
-    const casaCategoria = normalizarBusca(categoria.nome).includes(t);
-    for (const grupo of categoria.grupos) {
-      const casaGrupo = casaCategoria || normalizarBusca(grupo.nome).includes(t);
-      for (const servico of grupo.servicos) {
-        const resultado = {
-          servicoUuid: servico.uuid,
-          servicoNome: servico.nome,
-          caminho: `${categoria.nome} › ${grupo.nome}`,
-          icone: servico.icone || grupo.icone || categoria.icone || "build",
-        };
-        if (normalizarBusca(servico.nome).includes(t)) peloNome.push(resultado);
-        else if (casaGrupo) peloCaminho.push(resultado);
-      }
-    }
-  }
-  return [...peloNome, ...peloCaminho];
+export function buscarServicos(termo: string, sinal: AbortSignal): Promise<ResultadoBusca[]> {
+  return http.get("/servicos/publico/busca", { params: { termo }, signal: sinal, semNotificacao: true });
 }

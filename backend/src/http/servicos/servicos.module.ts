@@ -8,6 +8,7 @@ import {
   AlterarServicoUsecase,
   ArvorePainelUsecase,
   ArvorePublicaUsecase,
+  BuscarServicosUsecase,
   ItemImagemUsecase,
   DeletarGrupoUsecase,
   DeletarServicoUsecase,
@@ -346,6 +347,7 @@ import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincular
       useFactory: (a: ArquivosService) => new IconeAppUsecase(a),
       inject: [ArquivosService],
     },
+    { provide: BuscarServicosUsecase, useFactory: (hub: ConnectionHub) => new BuscarServicosUsecase(new ArvoreRepository(hub)), inject: [ConnectionHub] },
     { provide: ConfigServicosRepository, useFactory: (hub: ConnectionHub) => new ConfigServicosRepository(hub), inject: [ConnectionHub] },
     {
       provide: ConfigServicos,

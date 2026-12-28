@@ -29,7 +29,9 @@ type ItemNo = {
   imagemArquivoUuid: string | null;
   imagemUrl: string | null;
 };
-export type ServicoNo = ItemNo & ParametrosServico;
+/** Só para a busca do app: `descricao` até 500 caracteres; `flags` são palavras-chave (até 30, de 40 caracteres). */
+export type TextosBusca = { descricao: string | null; flags: string[] };
+export type ServicoNo = ItemNo & ParametrosServico & TextosBusca;
 export type GrupoNo = ItemNo & { servicos: ServicoNo[] };
 /** Categoria com seus grupos e serviços (o painel recebe a árvore inteira, inclusive inativos). */
 export type CategoriaNo = Categoria & { grupos: GrupoNo[] };
@@ -49,7 +51,7 @@ export type ItemInput = {
   mostrarNoInicio?: boolean;
   imagemArquivoUuid?: string | null;
 };
-export type ServicoInput = ItemInput & Partial<ParametrosServico>;
+export type ServicoInput = ItemInput & Partial<ParametrosServico & TextosBusca>;
 
 /** `imagemArquivoUuid`: ausente mantém a imagem, null remove, uuid troca (arquivo já confirmado). */
 export type CategoriaInput = {
