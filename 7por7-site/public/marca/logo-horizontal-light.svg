@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 940 300"
+   role="img"
+   aria-label="7por7"
+   version="1.1"
+   id="svg8"
+   sodipodi:docname="logo-horizontal-light.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs8" />
+  <sodipodi:namedview
+     id="namedview8"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1" />
+  <title
+     id="title1">7por7 — Todo dia tem quem faça.</title>
+  <g
+     transform="translate(-18,-55) scale(.35)"
+     id="g8">
+    <g
+       id="prestador"
+       fill="#F8FAFC">
+      <path
+         d="M198 284v-8c0-32 22-58 52-66v36a7 7 0 0 0 14 0v-50a8 8 0 0 1 8-8h24a8 8 0 0 1 8 8v50a7 7 0 0 0 14 0v-36c30 8 52 34 52 66v8h14a8 8 0 0 1 0 16H184a8 8 0 0 1 0-16z"
+         id="path1" />
+      <path
+         d="M210 312h148c6 11 9 23 9 35a83 83 0 0 1-166 0c0-12 3-24 9-35z"
+         id="path2" />
+      <path
+         d="M122 442h310v66L244 830H166l180-302H122z"
+         id="path3" />
+    </g>
+    <g
+       id="cliente"
+       fill="#C5F65C">
+      <circle
+         cx="714"
+         cy="350"
+         r="83"
+         id="circle3" />
+      <path
+         d="M568 442h310v66L690 830h-78l180-302H568z"
+         id="path4" />
+      <path
+         d="M808 286l-12 35 34-22h55a31 31 0 0 0 31-31v-22a31 31 0 0 0-31-31h-62a31 31 0 0 0-31 31v14a31 31 0 0 0 16 26z"
+         fill="none"
+         stroke="#C5F65C"
+         stroke-width="11"
+         stroke-linejoin="round"
+         id="path5" />
+      <circle
+         cx="825"
+         cy="258"
+         r="7"
+         fill="#F8FAFC"
+         id="circle5" />
+      <circle
+         cx="853"
+         cy="258"
+         r="7"
+         fill="#F8FAFC"
+         id="circle6" />
+      <circle
+         cx="881"
+         cy="258"
+         r="7"
+         fill="#F8FAFC"
+         id="circle7" />
+    </g>
+    <g
+       id="celular"
+       fill="none"
+       stroke-linecap="round"
+       stroke-linejoin="round">
+      <rect
+         x="466"
+         y="561"
+         width="68"
+         height="112"
+         rx="12"
+         stroke="#F8FAFC"
+         stroke-width="5"
+         id="rect7" />
+      <path
+         d="M491 571h18"
+         stroke="#F8FAFC"
+         stroke-width="4"
+         id="path7" />
+      <path
+         d="M481 616l13 13 24-27"
+         stroke="#C5F65C"
+         stroke-width="7"
+         id="path8" />
+      <circle
+         cx="500"
+         cy="661"
+         r="4"
+         fill="#F8FAFC"
+         id="circle8" />
+    </g>
+  </g>
+  <path
+     d="M 359.17,216 403.81,106.92 H 347.2 V 86.4 h 79.83 v 20.52 L 382.57,216 Z m 129.17012,2.7 q -14.22,0 -23.85,-6.75 -9.63,-6.75 -14.49,-18.36 -4.86,-11.7 -4.86,-26.19 0,-14.67 4.86,-26.28 4.86,-11.61 14.22,-18.27 9.45,-6.75 23.31,-6.75 13.77,0 23.85,6.75 10.17,6.66 15.75,18.27 5.58,11.52 5.58,26.28 0,14.58 -5.49,26.19 -5.49,11.61 -15.48,18.36 -9.99,6.75 -23.4,6.75 z m -46.89,40.5 V 118.8 h 19.17 v 68.22 h 2.7 v 72.18 z m 43.56,-59.94 q 8.46,0 13.95,-4.23 5.49,-4.23 8.1,-11.43 2.7,-7.29 2.7,-16.2 0,-8.82 -2.7,-16.02 -2.7,-7.29 -8.37,-11.52 -5.67,-4.32 -14.4,-4.32 -8.28,0 -13.5,4.05 -5.22,3.96 -7.74,11.16 -2.43,7.11 -2.43,16.65 0,9.45 2.43,16.65 2.52,7.2 7.83,11.25 5.4,3.96 14.13,3.96 z m 103.42985,19.44 q -14.58,0 -25.47,-6.57 -10.89,-6.57 -16.92,-18.09 -5.94,-11.61 -5.94,-26.64 0,-15.3 6.12,-26.82 6.12,-11.52 17.01,-18 10.89,-6.48 25.2,-6.48 14.67,0 25.56,6.57 10.89,6.57 16.92,18.18 6.03,11.52 6.03,26.55 0,15.12 -6.12,26.73 -6.03,11.52 -16.92,18.09 -10.89,6.48 -25.47,6.48 z m 0,-20.34 q 12.96,0 19.26,-8.64 6.3,-8.64 6.3,-22.32 0,-14.13 -6.39,-22.5 -6.39,-8.46 -19.17,-8.46 -8.73,0 -14.4,3.96 -5.58,3.87 -8.28,10.89 -2.7,6.93 -2.7,16.11 0,14.13 6.39,22.59 6.48,8.37 18.99,8.37 z M 649.74999,216 v -97.2 h 19.17 v 23.67 l -2.34,-3.06 q 1.8,-4.86 4.77,-8.82 3.06,-4.05 7.29,-6.66 3.6,-2.43 7.92,-3.78 4.41,-1.44 9,-1.71 4.59,-0.36 8.91,0.36 v 20.25 q -4.32,-1.26 -9.99,-0.81 -5.58,0.45 -10.08,3.15 -4.5,2.43 -7.38,6.21 -2.79,3.78 -4.14,8.64 -1.35,4.77 -1.35,10.35 V 216 Z m 71.39004,0 44.64,-109.08 h -56.61 V 86.4 h 79.83 v 20.52 l -44.46,109.08 z"
+     id="wordmark"
+     style="font-weight:700;font-size:180px;font-family:Manrope, sans-serif;letter-spacing:-7;fill:#f8fafc"
+     aria-label="7por7" />
+</svg>

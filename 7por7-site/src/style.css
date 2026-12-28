@@ -1,20 +1,20 @@
-/* UmTrampo — azul de macacão, amarelo de faixa de obra, cinza de cimento. */
+/* 7por7: marinho e lima. O lima é sempre preenchimento com texto marinho; sobre fundo claro não tem contraste. */
 :root {
-  --azul: #16306b;
-  --azul-fundo: #0f2350;
-  --amarelo: #ffc72c;
-  --amarelo-escuro: #e0a800;
-  --cimento: #eceef1;
+  --marinho: #182438;
+  --marinho-fundo: #0f172a;
+  --lima: #c5f65c;
+  --lima-escuro: #6b920e;
+  --gelo: #f8fafc;
+  --borda: #e2e8f0;
   --branco: #ffffff;
-  --texto: #1a2233;
-  --texto-suave: #4d5870;
+  --texto: #182438;
+  --texto-suave: #334155;
 
-  --fonte-titulo: "Bricolage Grotesque Variable", "Arial Narrow", sans-serif;
-  --fonte-texto: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --fonte: "Manrope Variable", system-ui, sans-serif;
 
   --largura: 1120px;
-  --raio-botao: 999px;
-  --raio-bloco: 14px;
+  --raio-botao: 12px;
+  --raio-bloco: 16px;
 }
 
 *,
@@ -29,18 +29,18 @@ html {
 
 body {
   margin: 0;
-  font-family: var(--fonte-texto);
+  font-family: var(--fonte);
   font-size: 1.0625rem;
   line-height: 1.55;
   color: var(--texto);
-  background: var(--branco);
+  background: var(--gelo);
   -webkit-font-smoothing: antialiased;
 }
 
 h1,
 h2,
 h3 {
-  font-family: var(--fonte-titulo);
+  font-family: var(--fonte);
   line-height: 1.05;
   margin: 0;
   text-wrap: balance;
@@ -70,9 +70,14 @@ a {
 }
 
 :focus-visible {
-  outline: 3px solid var(--amarelo);
+  outline: 3px solid var(--marinho);
   outline-offset: 3px;
-  border-radius: 4px;
+}
+
+.topo :focus-visible,
+.hero :focus-visible,
+.secao--prestador :focus-visible {
+  outline-color: var(--lima);
 }
 
 .largura {
@@ -88,8 +93,8 @@ a {
   position: absolute;
   left: 1rem;
   top: -4rem;
-  background: var(--amarelo);
-  color: var(--azul-fundo);
+  background: var(--lima);
+  color: var(--marinho-fundo);
   padding: 0.6rem 1rem;
   border-radius: 8px;
   z-index: 10;
@@ -102,33 +107,19 @@ a {
 
 /* ---------- Marca e topo ---------- */
 
-.marca {
-  font-family: var(--fonte-titulo);
-  font-weight: 800;
-  font-size: 1.7rem;
-  letter-spacing: -0.04em;
-  text-decoration: none;
-  color: var(--branco);
-  line-height: 1;
-}
-
-.marca__simbolo {
-  height: 1.5em;
+.marca img {
+  display: block;
+  height: 126px;
   width: auto;
-  margin-right: 0.35em;
-  vertical-align: middle;
-}
-
-.marca span {
-  color: var(--amarelo);
 }
 
 .marca--pequena {
-  font-size: 1.35rem;
+  height: 44px;
+  width: auto;
 }
 
 .topo {
-  background: var(--azul);
+  background: var(--marinho);
   color: var(--branco);
 }
 
@@ -179,12 +170,12 @@ a {
 }
 
 .botao--forte {
-  background: var(--amarelo);
-  color: var(--azul-fundo);
+  background: var(--lima);
+  color: var(--marinho-fundo);
 }
 
 .botao--forte:hover {
-  background: #ffd459;
+  background: #d3f97f;
 }
 
 .botao--claro {
@@ -210,10 +201,9 @@ a {
 /* ---------- Hero ---------- */
 
 .hero {
-  background: var(--azul);
+  background: var(--marinho);
   color: var(--branco);
-  position: relative;
-  overflow: hidden;
+  border-radius: 0 0 24px 24px;
 }
 
 .hero__grade {
@@ -229,7 +219,6 @@ a {
   font-weight: 800;
   letter-spacing: -0.035em;
   line-height: 0.98;
-  font-variation-settings: "wdth" 85;
   max-width: 14ch;
 }
 
@@ -253,16 +242,6 @@ a {
   color: rgba(255, 255, 255, 0.7);
 }
 
-/* Faixa zebrada de obra no pé do hero */
-.faixa {
-  height: 18px;
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--amarelo) 0 22px,
-    var(--azul-fundo) 22px 44px
-  );
-}
-
 /* ---------- Celular com o pedido ---------- */
 
 .celular {
@@ -270,13 +249,13 @@ a {
   width: min(340px, 100%);
   padding: 12px;
   border-radius: 38px;
-  background: #0a1838;
+  background: #0b1220;
   box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.55);
   transform: rotate(2deg);
 }
 
 .celular__tela {
-  background: var(--cimento);
+  background: var(--gelo);
   border-radius: 28px;
   padding: 1rem;
   min-height: 520px;
@@ -287,11 +266,11 @@ a {
   background: var(--branco);
   border-radius: var(--raio-bloco);
   padding: 1rem;
-  border-left: 6px solid var(--amarelo);
+  border-left: 6px solid var(--lima);
 }
 
 .pedido__servico {
-  font-family: var(--fonte-titulo);
+  font-family: var(--fonte);
   font-weight: 750;
   font-size: 1.15rem;
 }
@@ -320,7 +299,7 @@ a {
 }
 
 .midia--b {
-  background: linear-gradient(160deg, #d8c9a8, #b6a17a);
+  background: linear-gradient(160deg, #d9f99d, #a3c65a);
 }
 
 .midia--audio {
@@ -330,14 +309,14 @@ a {
   padding-left: 0.7rem;
   font-size: 0.8rem;
   font-weight: 700;
-  color: var(--azul);
+  color: var(--marinho);
   background: repeating-linear-gradient(
       90deg,
       transparent 0 52px,
-      rgba(22, 48, 107, 0.25) 52px 54px,
+      rgba(24, 36, 56, 0.25) 52px 54px,
       transparent 54px 58px
     ),
-    #dfe6f3;
+    #e2e8f0;
 }
 
 .pedido__local {
@@ -373,7 +352,7 @@ a {
   display: grid;
   place-items: center;
   font-weight: 700;
-  color: var(--azul-fundo);
+  color: var(--marinho-fundo);
   background: var(--cor);
 }
 
@@ -424,18 +403,18 @@ a {
 
 .passos li {
   counter-increment: passo;
-  border-top: 4px solid var(--azul);
+  border-top: 4px solid var(--marinho);
   padding-top: 1.25rem;
 }
 
 .passos li::before {
   content: counter(passo);
   display: block;
-  font-family: var(--fonte-titulo);
+  font-family: var(--fonte);
   font-weight: 800;
   font-size: 3.4rem;
   line-height: 1;
-  color: var(--amarelo-escuro);
+  color: var(--lima-escuro);
   margin-bottom: 0.8rem;
 }
 
@@ -445,7 +424,7 @@ a {
 
 /* Serviços como plaquinhas */
 .secao--servicos {
-  background: var(--cimento);
+  background: #edf1f6;
 }
 
 .placas {
@@ -458,31 +437,31 @@ a {
 }
 
 .placas li {
-  font-family: var(--fonte-titulo);
+  font-family: var(--fonte);
   font-weight: 700;
   font-size: clamp(1.15rem, 2.2vw, 1.6rem);
   padding: 0.55rem 1.2rem;
   background: var(--branco);
-  border: 2px solid var(--azul);
+  border: 2px solid var(--marinho);
   border-radius: 10px;
-  color: var(--azul);
+  color: var(--marinho);
 }
 
 .placas li:nth-child(3n + 1) {
-  background: var(--azul);
+  background: var(--marinho);
   color: var(--branco);
 }
 
 .placas li:nth-child(4n + 2) {
-  background: var(--amarelo);
-  border-color: var(--amarelo);
-  color: var(--azul-fundo);
+  background: var(--lima);
+  border-color: var(--lima);
+  color: var(--marinho-fundo);
 }
 
 .link-forte {
   font-weight: 700;
   font-size: 1.1rem;
-  color: var(--azul);
+  color: var(--marinho);
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 5px;
@@ -490,7 +469,7 @@ a {
 
 /* Prestador */
 .secao--prestador {
-  background: var(--azul-fundo);
+  background: var(--marinho-fundo);
   color: var(--branco);
 }
 
@@ -522,7 +501,7 @@ a {
 
 .vantagens li {
   padding-left: 1.25rem;
-  border-left: 4px solid var(--amarelo);
+  border-left: 4px solid var(--lima);
 }
 
 .vantagens p {
@@ -531,7 +510,7 @@ a {
 
 /* Perguntas */
 details {
-  border-bottom: 2px solid var(--cimento);
+  border-bottom: 2px solid var(--borda);
 }
 
 summary {
@@ -541,10 +520,10 @@ summary {
   justify-content: space-between;
   gap: 1rem;
   padding: 1.3rem 0;
-  font-family: var(--fonte-titulo);
+  font-family: var(--fonte);
   font-weight: 700;
   font-size: 1.3rem;
-  color: var(--azul);
+  color: var(--marinho);
 }
 
 summary::-webkit-details-marker {
@@ -571,8 +550,8 @@ details p {
 
 /* Chamada final */
 .chamada {
-  background: var(--amarelo);
-  color: var(--azul-fundo);
+  background: var(--lima);
+  color: var(--marinho-fundo);
   padding: 4rem 0;
 }
 
@@ -585,7 +564,7 @@ details p {
 }
 
 .chamada__frase {
-  font-family: var(--fonte-titulo);
+  font-family: var(--fonte);
   font-weight: 800;
   font-size: clamp(2rem, 4.5vw, 3.2rem);
   letter-spacing: -0.03em;
@@ -597,26 +576,26 @@ details p {
 }
 
 .chamada .botao--forte {
-  background: var(--azul);
+  background: var(--marinho);
   color: var(--branco);
 }
 
 .chamada .botao--forte:hover {
-  background: var(--azul-fundo);
+  background: var(--marinho-fundo);
 }
 
 .chamada .botao--claro {
-  border-color: var(--azul);
-  color: var(--azul);
+  border-color: var(--marinho);
+  color: var(--marinho);
 }
 
 .chamada .botao--claro:hover {
-  background: rgba(22, 48, 107, 0.08);
+  background: rgba(24, 36, 56, 0.08);
 }
 
 /* Rodapé */
 .rodape {
-  background: var(--azul-fundo);
+  background: var(--marinho-fundo);
   color: rgba(255, 255, 255, 0.7);
   padding: 2rem 0;
   font-size: 0.92rem;

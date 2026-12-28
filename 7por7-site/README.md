@@ -1,20 +1,21 @@
-# UmTrampo · site
+# 7por7 · site
 
-One-pager público do UmTrampo, a primeira empresa do **módulo Serviços** do Flammeus. Explica como pedir um
+One-pager público do 7por7, o app do **módulo Serviços** do Flammeus. Explica como pedir um
 serviço e como trabalhar como prestador; os botões levam para o app (`app-servicos/`).
 
-HTML + CSS puros com Vite (sem framework). Fontes self-hosted via Fontsource (Bricolage Grotesque e
-Atkinson Hyperlegible).
+HTML + CSS puros com Vite (sem framework). Fonte Manrope self-hosted via Fontsource. Cores e logo seguem
+a identidade do app (`app-servicos/`).
 
 ## Desenvolvimento
 
 ```bash
+cp .env.example .env   # endereço do app (VITE_URL_APP)
 npm install
 npm run dev      # http://localhost:9200
 ```
 
 Os botões levam para `URL_APP`. Em dev, preencha `public/env-config.js`
-(ex.: `http://umtrampo.localhost:9100`); vazio, cai em `https://sistema.umtrampo.app/`.
+(ex.: `http://umtrampo.localhost:9100`); vazio, vale o `VITE_URL_APP` do `.env`.
 
 ## Imagem
 
@@ -30,4 +31,4 @@ docker push registry.owlcode.com.br/umtrampo-site:latest
 ## Botões
 
 Entrar e Quero trabalhar levam para `/entrar` dentro de `URL_APP`. Pedir um serviço e Ver todos os serviços levam para `URL_APP`
-(padrão `https://sistema.umtrampo.app/`).
+(padrão: `VITE_URL_APP`, no `.env`).

@@ -4,14 +4,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UmTrampo · Peça um serviço, ache quem faz</title>
+  <title>7por7 · Peça um serviço, ache quem faz</title>
   <meta name="description"
     content="Conte o que você precisa, com foto, vídeo ou áudio. Prestadores da sua região respondem, você conversa no app e contrata quem preferir. Para o cliente é de graça." />
-  <meta name="theme-color" content="#16306b" />
-  <meta property="og:title" content="UmTrampo · Peça um serviço, ache quem faz" />
+  <meta name="theme-color" content="#182438" />
+  <meta property="og:title" content="7por7 · Peça um serviço, ache quem faz" />
   <meta property="og:description"
     content="Faxina, reforma, jardim, frete e muito mais. Prestadores da sua região respondem o seu pedido." />
   <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="7por7" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192x192.png" />
   <link rel="icon" type="image/svg+xml" href="/icone.svg" />
   <link rel="apple-touch-icon" href="/apple-icon-180x180.png" />
@@ -23,14 +25,14 @@
 
   <header class="topo">
     <div class="largura topo__linha">
-      <a class="marca" href="#" aria-label="UmTrampo, início"><img class="marca__simbolo" src="/simbolo.svg" alt=""
-          width="316" height="374" />Um<span>Trampo</span></a>
+      <a class="marca" href="#" aria-label="7por7, início"><img src="/marca/logo-vertical-light.svg" alt="" width="940"
+          height="300" /></a>
       <nav class="topo__nav" aria-label="Seções">
         <a href="#como-funciona">Como funciona</a>
         <a href="#prestadores">Para prestadores</a>
         <a href="#perguntas">Dúvidas</a>
       </nav>
-      <a class="botao botao--linha" data-app="entrar" href="https://sistema.umtrampo.app/entrar">Entrar</a>
+      <a class="botao botao--linha" data-app="entrar" href="%VITE_URL_APP%/entrar">Entrar</a>
     </div>
   </header>
 
@@ -39,14 +41,14 @@
     <section class="hero">
       <div class="largura hero__grade">
         <div class="hero__texto">
-          <h1>Tem Um Trampo aí ?</h1>
+          <h1>Todo dia tem quem faça.</h1>
           <p class="hero__sub">
             Conte o que você precisa, com foto, vídeo ou áudio. Os prestadores da sua região recebem o
             pedido, respondem no chat e você contrata quem preferir.
           </p>
           <div class="hero__acoes">
             <a class="botao botao--forte" data-app href="#">Pedir um serviço</a>
-            <a class="botao botao--claro" data-app="entrar" href="https://sistema.umtrampo.app/entrar">Quero trabalhar</a>
+            <a class="botao botao--claro" data-app="entrar" href="%VITE_URL_APP%/entrar">Quero trabalhar</a>
           </div>
           <p class="hero__nota">Para quem pede, é de graça.</p>
         </div>
@@ -65,21 +67,21 @@
             </div>
             <ul class="respostas" aria-hidden="true">
               <li class="resposta" style="--i: 0">
-                <span class="avatar" style="--cor: #f0b429">M</span>
+                <span class="avatar" style="--cor: #c5f65c">M</span>
                 <div>
                   <p class="resposta__nome">Marlene <span class="nota">★ 4,9</span></p>
                   <p class="resposta__msg">Bom dia! Sábado às 8h eu consigo. Levo os produtos.</p>
                 </div>
               </li>
               <li class="resposta" style="--i: 1">
-                <span class="avatar" style="--cor: #5fb38a">J</span>
+                <span class="avatar" style="--cor: #cbd5e1">J</span>
                 <div>
                   <p class="resposta__nome">Josiane <span class="nota">★ 4,8</span></p>
                   <p class="resposta__msg">Oi! Posso passar aí antes pra ver o apartamento?</p>
                 </div>
               </li>
               <li class="resposta" style="--i: 2">
-                <span class="avatar" style="--cor: #7aa7ff">R</span>
+                <span class="avatar" style="--cor: #93c5fd">R</span>
                 <div>
                   <p class="resposta__nome">Rosa <span class="nota">★ 5,0</span></p>
                   <p class="resposta__msg">Tenho horário sábado. Gosto de cachorro 😊</p>
@@ -89,7 +91,6 @@
           </div>
         </div>
       </div>
-      <div class="faixa" aria-hidden="true"></div>
     </section>
 
     <section id="como-funciona" class="secao">
@@ -142,12 +143,12 @@
     <section id="prestadores" class="secao secao--prestador">
       <div class="largura prestador">
         <div class="prestador__texto">
-          <h2>Quer Um Trampo ai ?</h2>
+          <h2>Ofereça seus serviços</h2>
           <p>
             Sem panfleto e sem depender só de indicação. Cadastre os serviços que você faz e as cidades onde
             atende. Comunicamos caso pinte um novo serviço, e você responde só os que quiser.
           </p>
-          <a class="botao botao--forte" data-app="entrar" href="https://sistema.umtrampo.app/entrar">Quero trabalhar</a>
+          <a class="botao botao--forte" data-app="entrar" href="%VITE_URL_APP%/entrar">Quero trabalhar</a>
         </div>
         <ul class="vantagens">
           <li>
@@ -185,7 +186,7 @@
         </details>
         <!-- <details>
           <summary>Preciso instalar alguma coisa?</summary>
-          <p>Não. O UmTrampo abre no navegador do celular. Se quiser, adicione à tela inicial e ele fica como um
+          <p>Não. O 7por7 abre no navegador do celular. Se quiser, adicione à tela inicial e ele fica como um
             aplicativo.</p>
         </details> -->
         <details>
@@ -193,7 +194,7 @@
           <p>Avise pelo próprio pedido, na opção de serviço não realizado. A nossa equipe recebe e acompanha o caso.</p>
         </details>
         <details>
-          <summary>Como faço para trabalhar pelo UmTrampo?</summary>
+          <summary>Como faço para trabalhar pelo 7por7?</summary>
           <p>Crie sua conta, toque em “Quero trabalhar” e preencha os serviços que você faz e onde atende. Depois da
             aprovação, os pedidos começam a chegar.</p>
         </details>
@@ -202,10 +203,10 @@
 
     <section class="chamada">
       <div class="largura chamada__linha">
-        <p class="chamada__frase">Tem um trampo esperando por aqui.</p>
+        <p class="chamada__frase">Do que você precisa?</p>
         <div class="hero__acoes">
           <a class="botao botao--forte" data-app href="#">Pedir um serviço</a>
-          <a class="botao botao--claro" data-app="entrar" href="https://sistema.umtrampo.app/entrar">Quero trabalhar</a>
+          <a class="botao botao--claro" data-app="entrar" href="%VITE_URL_APP%/entrar">Quero trabalhar</a>
         </div>
       </div>
     </section>
@@ -213,9 +214,8 @@
 
   <footer class="rodape">
     <div class="largura rodape__linha">
-      <span class="marca marca--pequena"><img class="marca__simbolo" src="/simbolo.svg" alt="" width="316"
-          height="374" />Um<span>Trampo</span></span>
-      <p>© <span id="ano"></span> UmTrampo. O pagamento do serviço é combinado entre cliente e prestador.</p>
+      <img class="marca--pequena" src="/marca/logo-horizontal-light.svg" alt="7por7" width="940" height="300" />
+      <p>© <span id="ano"></span> 7por7. O pagamento do serviço é combinado entre cliente e prestador.</p>
     </div>
   </footer>
 
