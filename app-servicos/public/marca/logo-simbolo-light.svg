@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="82 148 876 722"
+   role="img"
+   aria-label="7por7"
+   version="1.1"
+   id="svg8"
+   sodipodi:docname="logo-simbolo-light.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs8" />
+  <sodipodi:namedview
+     id="namedview8"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1" />
+  <title
+     id="title1">7por7 — Todo dia tem quem faça.</title>
+  <g
+     id="g8">
+    <g
+       id="prestador"
+       fill="#F8FAFC">
+      <path
+         d="M198 284v-8c0-32 22-58 52-66v36a7 7 0 0 0 14 0v-50a8 8 0 0 1 8-8h24a8 8 0 0 1 8 8v50a7 7 0 0 0 14 0v-36c30 8 52 34 52 66v8h14a8 8 0 0 1 0 16H184a8 8 0 0 1 0-16z"
+         id="path1" />
+      <path
+         d="M210 312h148c6 11 9 23 9 35a83 83 0 0 1-166 0c0-12 3-24 9-35z"
+         id="path2" />
+      <path
+         d="M122 442h310v66L244 830H166l180-302H122z"
+         id="path3" />
+    </g>
+    <g
+       id="cliente"
+       fill="#C5F65C">
+      <circle
+         cx="714"
+         cy="350"
+         r="83"
+         id="circle3" />
+      <path
+         d="M568 442h310v66L690 830h-78l180-302H568z"
+         id="path4" />
+      <path
+         d="M808 286l-12 35 34-22h55a31 31 0 0 0 31-31v-22a31 31 0 0 0-31-31h-62a31 31 0 0 0-31 31v14a31 31 0 0 0 16 26z"
+         fill="none"
+         stroke="#C5F65C"
+         stroke-width="11"
+         stroke-linejoin="round"
+         id="path5" />
+      <circle
+         cx="825"
+         cy="258"
+         r="7"
+         fill="#F8FAFC"
+         id="circle5" />
+      <circle
+         cx="853"
+         cy="258"
+         r="7"
+         fill="#F8FAFC"
+         id="circle6" />
+      <circle
+         cx="881"
+         cy="258"
+         r="7"
+         fill="#F8FAFC"
+         id="circle7" />
+    </g>
+    <g
+       id="celular"
+       fill="none"
+       stroke-linecap="round"
+       stroke-linejoin="round">
+      <rect
+         x="466"
+         y="561"
+         width="68"
+         height="112"
+         rx="12"
+         stroke="#F8FAFC"
+         stroke-width="5"
+         id="rect7" />
+      <path
+         d="M491 571h18"
+         stroke="#F8FAFC"
+         stroke-width="4"
+         id="path7" />
+      <path
+         d="M481 616l13 13 24-27"
+         stroke="#C5F65C"
+         stroke-width="7"
+         id="path8" />
+      <circle
+         cx="500"
+         cy="661"
+         r="4"
+         fill="#F8FAFC"
+         id="circle8" />
+    </g>
+  </g>
+</svg>

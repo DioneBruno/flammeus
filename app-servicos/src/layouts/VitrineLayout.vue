@@ -3,7 +3,7 @@
     <q-header class="bg-primary text-white">
       <q-toolbar class="barra">
         <router-link :to="{ name: 'vitrine' }" class="logo">
-          <img :src="LOGO_HORIZONTAL_CLARA" :alt="NOME_APP" />
+          <img :src="LOGO_SIMBOLO_CLARA" :alt="NOME_APP" />
         </router-link>
         <q-space />
         <q-btn
@@ -23,7 +23,7 @@
 </template>
 
 <script setup lang="ts">
-import { LOGO_HORIZONTAL_CLARA, NOME_APP } from "src/@modules/servicos/marca";
+import { LOGO_SIMBOLO_CLARA, NOME_APP } from "src/@modules/servicos/marca";
 import { destino } from "src/@modules/sessao/destino";
 </script>
 
@@ -31,10 +31,10 @@ import { destino } from "src/@modules/sessao/destino";
 .barra {
   max-width: 900px;
   margin: 0 auto;
-  min-height: 64px;
+  min-height: 96px;
 }
 .logo img {
   display: block;
-  height: 48px;
+  height: 80px;
 }
 </style>

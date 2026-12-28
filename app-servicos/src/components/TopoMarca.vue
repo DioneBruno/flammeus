@@ -3,7 +3,7 @@
     <div class="conteudo">
       <img
         v-if="logo"
-        :src="LOGO_HORIZONTAL_CLARA"
+        :src="LOGO_VERTICAL_CLARA"
         :alt="NOME_APP"
         class="logo"
       />
@@ -15,7 +15,7 @@
 </template>
 
 <script setup lang="ts">
-import { LOGO_HORIZONTAL_CLARA, NOME_APP } from "src/@modules/servicos/marca";
+import { LOGO_VERTICAL_CLARA, NOME_APP } from "src/@modules/servicos/marca";
 
 withDefaults(
   defineProps<{
@@ -41,7 +41,7 @@ withDefaults(
 }
 .logo {
   display: block;
-  height: 56px;
+  height: 80px;
   margin-bottom: 12px;
 }
 .titulo {
