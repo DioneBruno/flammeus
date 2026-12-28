@@ -11,5 +11,6 @@ export const LOGO_VERTICAL_CLARA = "/marca/logo-vertical-light.svg";
 export const LOGO_SIMBOLO_CLARA = "/marca/logo-simbolo-light.svg";
 /** Só o nome 7por7, sem os dois 7 (fundo marinho). */
 export const LOGO_NOME_CLARA = "/marca/logo-nome-light.svg";
-/** Logo escura, para fundo claro. */
+/** Logos escuras, para fundo claro: com o nome embaixo e só os dois 7. */
 export const LOGO_VERTICAL = "/marca/logo-vertical.svg";
+export const LOGO_SIMBOLO = "/marca/logo-simbolo.svg";

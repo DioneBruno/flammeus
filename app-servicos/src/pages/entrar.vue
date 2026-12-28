@@ -32,41 +32,68 @@
           lazy-rules
         >
           <template #append>
-            <q-icon :name="verSenha ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="verSenha = !verSenha" />
+            <q-icon
+              :name="verSenha ? 'visibility_off' : 'visibility'"
+              class="cursor-pointer"
+              @click="verSenha = !verSenha"
+            />
           </template>
         </q-input>
-        <q-btn type="submit" color="secondary" text-color="primary" label="Entrar" class="botao-grande" no-caps unelevated :loading="enviando" />
-        <q-btn flat no-caps color="primary" icon="sms" label="Entrar com código por SMS" @click="porCelular = true" />
+        <q-btn
+          type="submit"
+          color="secondary"
+          text-color="primary"
+          label="Entrar"
+          class="botao-grande"
+          no-caps
+          unelevated
+          :loading="enviando"
+        />
+        <q-btn
+          flat
+          no-caps
+          color="primary"
+          icon="sms"
+          label="Entrar com código por SMS"
+          @click="porCelular = true"
+        />
       </template>
       <template v-else>
         <div class="text-subtitle1">Digite seu celular para entrar.</div>
-      <q-input
-        v-model="telefone"
-        outlined
-        autofocus
-        label="Seu celular"
-        type="tel"
-        inputmode="tel"
-        autocomplete="tel-national"
-        mask="(##) #####-####"
-        unmasked-value
-        :rules="[
-          (v: string) =>
-            [10, 11].includes(v?.length) || 'Informe o DDD e o número',
-        ]"
-        lazy-rules
-      />
-      <q-btn
-        type="submit"
-        color="secondary"
-        text-color="primary"
-        label="Receber código"
-        class="botao-grande"
-        no-caps
-        unelevated
-        :loading="enviando"
-      />
-        <q-btn flat no-caps color="primary" icon="mail" label="Entrar com e-mail e senha" @click="porCelular = false" />
+        <q-input
+          v-model="telefone"
+          outlined
+          autofocus
+          label="Seu celular"
+          type="tel"
+          inputmode="tel"
+          autocomplete="tel-national"
+          mask="(##) #####-####"
+          unmasked-value
+          :rules="[
+            (v: string) =>
+              [10, 11].includes(v?.length) || 'Informe o DDD e o número',
+          ]"
+          lazy-rules
+        />
+        <q-btn
+          type="submit"
+          color="secondary"
+          text-color="primary"
+          label="Receber código"
+          class="botao-grande"
+          no-caps
+          unelevated
+          :loading="enviando"
+        />
+        <q-btn
+          flat
+          no-caps
+          color="primary"
+          icon="mail"
+          label="Entrar com e-mail e senha"
+          @click="porCelular = false"
+        />
       </template>
       <q-btn
         flat
@@ -88,7 +115,14 @@
           @credential="entrarComGoogle"
         />
       </template>
-      <q-btn flat no-caps color="grey-8" icon="arrow_back" label="Ver os serviços" :to="{ name: 'vitrine' }" />
+      <q-btn
+        flat
+        no-caps
+        color="grey-8"
+        icon="arrow_back"
+        label="Ver os serviços"
+        :to="{ name: 'vitrine' }"
+      />
     </q-form>
 
     <codigo-sms
@@ -152,7 +186,11 @@ async function entrarComSenha() {
   } catch (error: any) {
     // 401 "Credenciais inválidas" e demais erros do servidor já foram mostrados pelo interceptor.
     if (!error?.isAxiosError) {
-      Notify.create({ type: "negative", message: error?.message || "Não foi possível entrar. Tente de novo.", position: "bottom" });
+      Notify.create({
+        type: "negative",
+        message: error?.message || "Não foi possível entrar. Tente de novo.",
+        position: "bottom",
+      });
     }
   } finally {
     enviando.value = false;

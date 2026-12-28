@@ -3,7 +3,7 @@
     <q-page-container>
       <q-page class="pagina column justify-center">
         <img
-          :src="LOGO_SIMBOLO_CLARA"
+          :src="LOGO_VERTICAL"
           :alt="NOME_APP"
           class="logo self-center"
         />
@@ -19,15 +19,11 @@
 </template>
 
 <script setup lang="ts">
-import {
-  LOGO_SIMBOLO_CLARA,
-  NOME_APP,
-  SLOGAN,
-} from "src/@modules/servicos/marca";
+import { LOGO_VERTICAL, NOME_APP, SLOGAN } from "src/@modules/servicos/marca";
 </script>
 
 <style scoped>
 .logo {
-  height: 150px;
+  height: 212px;
 }
 </style>
