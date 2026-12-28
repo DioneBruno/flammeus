@@ -9,15 +9,17 @@ Backend: [serviços](../../backend/modulos/servicos.md).
 
 ## Painel da empresa (`frontend/`)
 
-- HTTP + tipos: `src/@modules/servicos/` — `categoria.http.ts`, `plano.http.ts`, `prestador.http.ts`,
+- HTTP + tipos: `src/@modules/servicos/` — `painel.http.ts`, `categoria.http.ts`, `plano.http.ts`, `prestador.http.ts`,
   `pedido.http.ts`, `ocorrencia.http.ts`, `avaliacao.http.ts`, `aparencia.http.ts`
 - Service: `pages/servicos/servicos.service.ts` — CRUD e ações com loading/notify, opções de status
   (`PRESTADOR_STATUS`, `PEDIDO_STATUS`, `OCORRENCIA_STATUS`) e formatadores (`labelDe`, `corDe`,
   `formatarDataHora`, `formatarDocumento`, `formatarTelefone`); resolve URLs assinadas de mídia e envia o ícone do app
-- Boot: `boot/servicos.boot.ts` → `provide("servicoCategoriaHttp" | "servicoPlanoHttp" | "servicoPrestadorHttp" |
+- Boot: `boot/servicos.boot.ts` → `provide("servicoPainelHttp" | "servicoCategoriaHttp" | "servicoPlanoHttp" | "servicoPrestadorHttp" |
   "servicoPedidoHttp" | "servicoOcorrenciaHttp" | "servicoAvaliacaoHttp" | "servicoAparenciaHttp")`
 - Menu: seção **SERVIÇOS** em `layouts/menu.ts` (`modulo: "servicos"`, visível a usuário interno de empresa com o
   módulo ligado; o menu lê `company.modulos` do JWT, então é preciso relogar depois de ligar o módulo)
+- Início: `pages/home.vue` leva ao `servicos.painel` a empresa sem Igreja, Imóveis nem Admin; a barra inferior do
+  celular (sem Igreja nem Imóveis) traz Painel, Pedidos e Prestadores
 
 ### Telas
 
@@ -29,6 +31,7 @@ topo dela limpa o destino; na tela de entrar, com destino guardado, aparece o av
 
 | Rota | Arquivo | Conteúdo |
 |---|---|---|
+| `servicos.painel` | `painel.vue` | tela inicial do módulo (`GET /resumo`): cartões do que precisa de atenção (prestadores para aprovar, pedidos sem interessado, ocorrências abertas, mensagens não lidas) que trocam a lista abaixo, números dos últimos 30 dias e pedidos recentes; abre na primeira pendência |
 | `servicos.prestadores` | `prestadorListar.vue` | lista com filtros de status, categoria, serviço, cidade e busca |
 | `servicos.prestadores.detalhe` | `prestadorDetalhe.vue` | perfil, portfólio, avaliações; **aprovar** (escolhe o plano), **recusar** e **suspender** (motivo), **reativar**, trocar plano |
 | `servicos.pedidos` / `.detalhe` | `pedidoListar.vue` / `pedidoDetalhe.vue` | consulta por status, categoria, serviço, cidade e período (coluna Serviço e Categoria); "Nenhum interessado" nos abertos sem conversa; detalhe em abas: Pedido, Prestadores (com vínculo, `EscolherPrestadorDialog.vue`), Atendimento da equipe (`AtendimentoPedido.vue`, com não lidas na aba) e Conversas do cliente com prestadores (`ConversasPedido.vue`) |

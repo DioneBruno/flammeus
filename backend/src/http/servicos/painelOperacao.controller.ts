@@ -4,6 +4,7 @@ import { AparenciaUsecase, IconeAppUsecase } from "src/@modules/servicos/config/
 import { PainelAvaliacoesUsecase } from "src/@modules/servicos/avaliacoes/avaliacoes.usecases";
 import { PainelOcorrenciasUsecase } from "src/@modules/servicos/ocorrencias/ocorrencias.usecases";
 import { PainelPedidosUsecase } from "src/@modules/servicos/pedidos/painelPedidos.usecases";
+import { PainelResumoRepository } from "src/@modules/servicos/painel/painelResumo.repository";
 import { ImagemGrandeInterceptor, UPLOAD_IMAGEM } from "./uploadImagem";
 
 @Controller("servicos/painel")
@@ -14,7 +15,13 @@ export class PainelOperacaoController {
     readonly avaliacoes: PainelAvaliacoesUsecase,
     readonly aparencia: AparenciaUsecase,
     readonly icone: IconeAppUsecase,
+    readonly resumo: PainelResumoRepository,
   ) {}
+
+  @Get("resumo")
+  async obterResumo(@Req() req: any, @Res() res: Response) {
+    return res.status(200).json({ success: true, data: await this.resumo.obter(req.companyUuid) });
+  }
 
   @Get("pedidos")
   async listarPedidos(@Req() req: any, @Query() query: any, @Res() res: Response) {

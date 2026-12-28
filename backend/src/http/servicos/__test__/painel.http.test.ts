@@ -60,12 +60,14 @@ describe("/servicos/painel: perfil do token", () => {
 
   test("usuário externo recebe 403 em GET /servicos/painel/pedidos e nas demais rotas de operação", async () => {
     const externo = token({ uuid: U_EXTERNO, roles: ["usuario-externo"] });
-    for (const rota of ["pedidos", "ocorrencias", "avaliacoes", "aparencia"]) await get(rota, externo).expect(403);
+    for (const rota of ["resumo", "pedidos", "ocorrencias", "avaliacoes", "aparencia"]) await get(rota, externo).expect(403);
   });
 
   test("usuário interno (com cargo) acessa", async () => {
     const res = await get("pedidos", token({ uuid: U_EXTERNO, position: "admin", roles: [] })).expect(200);
     expect(res.body).toMatchObject({ success: true, data: [], meta: { total: 0 } });
+    const resumo = await get("resumo", token({ uuid: U_EXTERNO, position: "admin", roles: [] })).expect(200);
+    expect(resumo.body).toMatchObject({ success: true, data: { prestadoresPendentes: { total: 0, itens: [] }, pedidosRecentes: [] } });
   });
 
   describe("envio de imagens pelo servidor (multipart, sem CORS no bucket)", () => {

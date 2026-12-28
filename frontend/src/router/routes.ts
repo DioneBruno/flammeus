@@ -129,6 +129,11 @@ const routes: RouteRecordRaw[] = [
         meta: { papel: "inquilino" },
       },
       {
+        path: "servicos",
+        name: "servicos.painel",
+        component: () => import("pages/servicos/painel.vue"),
+      },
+      {
         path: "servicos/prestadores",
         name: "servicos.prestadores",
         component: () => import("pages/servicos/prestadorListar.vue"),

@@ -92,6 +92,7 @@ import {
 } from "src/@modules/servicos/pedidos/consultasPedido.usecases";
 
 import { PainelOperacaoController } from "./painelOperacao.controller";
+import { PainelResumoRepository } from "src/@modules/servicos/painel/painelResumo.repository";
 import { PainelPedidosRepository } from "src/@modules/servicos/pedidos/painelPedidos.repository";
 import { PainelPedidosUsecase } from "src/@modules/servicos/pedidos/painelPedidos.usecases";
 import { PainelAvaliacoesRepository } from "src/@modules/servicos/avaliacoes/avaliacoes.repository";
@@ -328,6 +329,7 @@ import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincular
       useFactory: (repository: PrestadoresRepository, avisos: ServicosAvisosPessoa) => new PainelPrestadoresUsecase(repository, avisos),
       inject: [PrestadoresRepository, ServicosAvisosPessoa],
     },
+    { provide: PainelResumoRepository, useFactory: (hub: ConnectionHub) => new PainelResumoRepository(hub), inject: [ConnectionHub] },
     { provide: PainelPedidosRepository, useFactory: (hub: ConnectionHub) => new PainelPedidosRepository(hub), inject: [ConnectionHub] },
     { provide: PainelPedidosUsecase, useFactory: (r: PainelPedidosRepository) => new PainelPedidosUsecase(r), inject: [PainelPedidosRepository] },
     { provide: PainelOcorrenciasRepository, useFactory: (hub: ConnectionHub) => new PainelOcorrenciasRepository(hub), inject: [ConnectionHub] },

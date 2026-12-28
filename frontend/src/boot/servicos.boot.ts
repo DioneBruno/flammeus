@@ -5,6 +5,7 @@ import { AvaliacaoHttp } from "src/@modules/servicos/avaliacao.http";
 import { CategoriaHttp } from "src/@modules/servicos/categoria.http";
 import { CidadeHttp } from "src/@modules/servicos/cidade.http";
 import { OcorrenciaHttp } from "src/@modules/servicos/ocorrencia.http";
+import { PainelHttp } from "src/@modules/servicos/painel.http";
 import { PedidoHttp } from "src/@modules/servicos/pedido.http";
 import { PlanoHttp } from "src/@modules/servicos/plano.http";
 import { PrestadorHttp } from "src/@modules/servicos/prestador.http";
@@ -12,6 +13,7 @@ import { PrestadorHttp } from "src/@modules/servicos/prestador.http";
 export default boot(({ app }) => {
   const axiosAdapter = new AxiosAdapter();
 
+  app.provide("servicoPainelHttp", new PainelHttp(axiosAdapter));
   app.provide("servicoCategoriaHttp", new CategoriaHttp(axiosAdapter));
   app.provide("servicoPlanoHttp", new PlanoHttp(axiosAdapter));
   app.provide("servicoCidadeHttp", new CidadeHttp(axiosAdapter));

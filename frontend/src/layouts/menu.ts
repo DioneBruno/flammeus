@@ -45,6 +45,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { label: "Documentos", icon: "folder_open", route: "imoveis.documentos", modulo: "imoveis" },
   { label: "Inquilinos", icon: "people", route: "imoveis.inquilinos", modulo: "imoveis" },
   { label: "SERVIÇOS", type: "section", modulo: "servicos" },
+  { label: "Painel", icon: "space_dashboard", route: "servicos.painel", modulo: "servicos" },
   { label: "Prestadores", icon: "engineering", route: "servicos.prestadores", modulo: "servicos" },
   { label: "Pedidos", icon: "assignment", route: "servicos.pedidos", modulo: "servicos" },
   { label: "Ocorrências", icon: "report", route: "servicos.ocorrencias", modulo: "servicos" },

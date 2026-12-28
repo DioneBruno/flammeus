@@ -185,6 +185,7 @@ import { MENU_ITEMS, filtrarMenu, type MenuItem } from "./menu";
 
 const ROTAS_NAV_INFERIOR_IGREJA = ["home", "eventos", "membros", "apriscos"];
 const ROTAS_NAV_INFERIOR_IMOVEIS = ["imoveis.painel", "imoveis.contratos", "imoveis.imoveis"];
+const ROTAS_NAV_INFERIOR_SERVICOS = ["servicos.painel", "servicos.pedidos", "servicos.prestadores"];
 
 export default defineComponent({
   name: "MainLayout",
@@ -217,13 +218,15 @@ export default defineComponent({
 
     const rotasNavInferior = computed(() => {
       const modulos = token.value?.company?.modulos ?? ["igreja"];
-      return modulos.includes("igreja") ? ROTAS_NAV_INFERIOR_IGREJA : ROTAS_NAV_INFERIOR_IMOVEIS;
+      if (modulos.includes("igreja")) return ROTAS_NAV_INFERIOR_IGREJA;
+      if (modulos.includes("servicos") && !modulos.includes("imoveis")) return ROTAS_NAV_INFERIOR_SERVICOS;
+      return ROTAS_NAV_INFERIOR_IMOVEIS;
     });
 
     const itensNavInferior = computed(() => {
       const t = token.value;
       const modulos = t?.company?.modulos ?? ["igreja"];
-      // Igreja: só administradores têm a barra (como antes). Imóveis: qualquer usuário interno.
+      // Igreja: só administradores têm a barra (como antes). Imóveis e Serviços: qualquer usuário interno.
       if (modulos.includes("igreja") && t?.user?.position !== "admin") return [];
       return itensMenu.value.filter((i) => i.route && rotasNavInferior.value.includes(i.route));
     });

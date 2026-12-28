@@ -463,6 +463,7 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 
 | Método e rota | Notas |
 |---|---|
+| `GET /resumo` | tela inicial do painel: `prestadoresPendentes`, `pedidosSemInteressados`, `ocorrenciasAbertas` e `mensagensNaoLidas` (cada um `{ total, itens }`, com até 10 itens, mais antigos primeiro; em mensagens o total soma as mensagens e cada item é um atendimento), `ultimos30Dias` (`pedidos`, `contratados`, `concluidos`, `notaMedia` ou `null`, cada um pela sua data) e `pedidosRecentes` (5) |
 | `GET /cidades`, `POST /cidades`, `PATCH /cidades/:uuid`, `DELETE /cidades/:uuid` | cidades atendidas e perímetros. Corpo: `cidadeIbge` (município do IBGE; nome e UF vêm dele), `poligonos` (lista; cada polígono com 3+ pontos `{ latitude, longitude }`; vazio vale). Mesma cidade duas vezes → 409 "Esta cidade já está cadastrada"; perímetro com menos de 3 pontos → 400; exclusão só admin |
 | `GET /municipios?busca=&uf=` | busca de municípios do IBGE por nome (sem acento), até 20, para o cadastro de cidades |
 | `GET /categorias` | **árvore completa** (inclusive inativos e ramos vazios): categoria (com `imagemUrl`) → `grupos` → `servicos` |

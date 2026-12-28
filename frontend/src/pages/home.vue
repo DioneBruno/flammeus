@@ -11,7 +11,7 @@
     </div>
 
     <!-- Atalhos (administradores) -->
-    <template v-if="isAdmin">
+    <template v-if="isAdmin && temIgreja">
       <p class="text-subtitle2 text-weight-bold text-grey-8 q-mb-sm">Acesso rápido</p>
       <div class="row q-col-gutter-md q-mb-lg">
         <div v-for="atalho in atalhos" :key="atalho.route" class="col-6 col-sm-4 col-md-3 col-lg-2">
@@ -112,19 +112,23 @@ export default defineComponent({
     const apriscoService = new ApriscoService();
     const router = useRouter();
     const token = TokenDecode.execute();
+    const modulos = token?.company?.modulos ?? ["igreja"];
+    const temIgreja = modulos.includes("igreja");
+    const externo = !token?.user?.position && !!token?.user?.roles?.includes("usuario-externo");
     const data = reactive({
       apriscosLiderados: [] as Aprisco[],
       carregado: false,
     });
 
     onMounted(async () => {
-      const modulos = token?.company?.modulos ?? ["igreja"];
-      if (!modulos.includes("igreja")) {
-        // Sem módulo igreja: vai ao painel de imóveis (quando a rota existir) e não lista apriscos.
+      if (!temIgreja) {
+        // Sem módulo igreja: vai ao painel do módulo da empresa e não lista apriscos.
         if (modulos.includes("imoveis") && router.hasRoute("imoveis.painel")) {
           await router.replace({ name: "imoveis.painel" });
         } else if (modulos.includes("admin") && router.hasRoute("admin.empresas")) {
           await router.replace({ name: "admin.empresas" });
+        } else if (modulos.includes("servicos") && !externo) {
+          await router.replace({ name: "servicos.painel" });
         }
         data.carregado = true;
         return;
@@ -144,6 +148,7 @@ export default defineComponent({
       primeiroNome: (token?.user?.name ?? "").trim().split(/\s+/)[0] ?? "",
       empresa: token?.company?.name ?? "",
       isAdmin: token?.user?.position === "admin",
+      temIgreja,
       atalhos: ATALHOS,
       irPara,
       ...toRefs(data),

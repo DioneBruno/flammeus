@@ -11,6 +11,7 @@ import type {
 } from "src/@modules/servicos/categoria.http";
 import type { CidadeAtendidaInput, CidadeHttp } from "src/@modules/servicos/cidade.http";
 import type { OcorrenciaHttp, OcorrenciaStatus } from "src/@modules/servicos/ocorrencia.http";
+import type { PainelHttp } from "src/@modules/servicos/painel.http";
 import type { DestinoAtendimento, ListarPedidosFiltro, PedidoHttp, PedidoStatus } from "src/@modules/servicos/pedido.http";
 import type { PlanoHttp, PlanoInput } from "src/@modules/servicos/plano.http";
 import type {
@@ -126,6 +127,7 @@ export function normalizarBusca(texto: string) {
 }
 
 export class ServicosService {
+  private $painelHttp = inject("servicoPainelHttp") as PainelHttp;
   private $categoriaHttp = inject("servicoCategoriaHttp") as CategoriaHttp;
   private $planoHttp = inject("servicoPlanoHttp") as PlanoHttp;
   private $cidadeHttp = inject("servicoCidadeHttp") as CidadeHttp;
@@ -159,6 +161,12 @@ export class ServicosService {
     } catch {
       return null;
     }
+  }
+
+  // Painel
+  async buscarPainel() {
+    // Erro do backend volta resolvido (validateStatus) e sem `data`.
+    return (await this.executar(async () => (await this.$painelHttp.buscar()).data)) ?? null;
   }
 
   // Categorias
