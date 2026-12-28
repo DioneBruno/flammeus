@@ -3,11 +3,10 @@ import type { AparenciaHttp, AparenciaInput } from "src/@modules/servicos/aparen
 import type { AvaliacaoHttp } from "src/@modules/servicos/avaliacao.http";
 import type {
   CategoriaHttp,
-  CategoriaInput,
   CategoriaNo,
-  ItemInput,
+  MudancaItem,
+  NivelCatalogo,
   ResultadoCatalogo,
-  ServicoInput,
 } from "src/@modules/servicos/categoria.http";
 import type { CidadeAtendidaInput, CidadeHttp } from "src/@modules/servicos/cidade.http";
 import type { OcorrenciaHttp, OcorrenciaStatus } from "src/@modules/servicos/ocorrencia.http";
@@ -152,10 +151,11 @@ export class ServicosService {
   /**
    * `fn` devolve o corpo inteiro da resposta (não só o `data`), para dar para conferir se deu certo:
    * erro sem `message` (502 do proxy, por exemplo) volta resolvido (validateStatus) e sem aviso do interceptor.
+   * `silencioso` não cobre a tela com o carregando (edição direta na lista).
    */
-  private async executar<T>(fn: () => Promise<T>, sucesso?: string): Promise<T | null> {
+  private async executar<T>(fn: () => Promise<T>, sucesso?: string, silencioso = false): Promise<T | null> {
     try {
-      this.$q.loading.show();
+      if (!silencioso) this.$q.loading.show();
       const r = await fn();
       if (!respostaOk(r)) {
         this.$q.notify({ type: "negative", message: "Não foi possível concluir. Tente novamente." });
@@ -166,7 +166,7 @@ export class ServicosService {
     } catch {
       return null;
     } finally {
-      this.$q.loading.hide();
+      if (!silencioso) this.$q.loading.hide();
     }
   }
 
@@ -194,22 +194,50 @@ export class ServicosService {
     return this.executarDados(() => this.$categoriaHttp.listar());
   }
 
-  async salvarCategoria(uuid: string | null, input: CategoriaInput) {
+  /** Salva só os campos de `mudanca`, sem aviso de sucesso nem carregando: a tela já mostra o valor novo. */
+  async alterarItemCatalogo(nivel: NivelCatalogo, uuid: string, mudanca: MudancaItem) {
     const r = await this.executar(
-      () => (uuid ? this.$categoriaHttp.alterar(uuid, input) : this.$categoriaHttp.incluir(input)),
-      "Categoria salva",
+      () => {
+        if (nivel === "grupo") return this.$categoriaHttp.alterarGrupo(uuid, mudanca);
+        if (nivel === "servico") return this.$categoriaHttp.alterarServico(uuid, mudanca);
+        const { ativo, ...resto } = mudanca;
+        return this.$categoriaHttp.alterar(uuid, { ...resto, ...(ativo === undefined ? {} : { ativa: ativo }) });
+      },
+      undefined,
+      true,
     );
     return r !== null;
   }
 
-  /** Sobe a imagem direto no storage (URL assinada) e confirma; devolve o uuid para salvar na categoria. */
-  async enviarImagemCategoria(arquivo: File): Promise<string | null> {
-    return (await this.executar(() => this.$categoriaHttp.enviarImagem(arquivo)))?.uuid ?? null;
+  /** Inclui no fim da lista do pai (`paiUuid` é ignorado na categoria); devolve o uuid criado. */
+  async incluirItemCatalogo(nivel: NivelCatalogo, paiUuid: string, nome: string, ordem: number): Promise<string | null> {
+    if (nivel === "categoria") {
+      return (await this.executar(() => this.$categoriaHttp.incluir({ nome, ordem }), undefined, true))?.data?.uuid ?? null;
+    }
+    if (nivel === "grupo") {
+      const r = await this.executar(() => this.$categoriaHttp.incluirGrupo(paiUuid, { nome, ordem }), undefined, true);
+      return r?.data?.uuid ?? null;
+    }
+    const r = await this.executar(() => this.$categoriaHttp.incluirServico(paiUuid, { nome, ordem }), undefined, true);
+    // Quem já oferecia o grupo inteiro passa a oferecer o serviço novo.
+    const ligados = r?.data?.ligados ?? 0;
+    if (ligados > 0) {
+      this.$q.notify({
+        type: "positive",
+        message: `Serviço criado e incluído para ${ligados} ${ligados === 1 ? "prestador" : "prestadores"}`,
+      });
+    }
+    return r?.data?.uuid ?? null;
   }
 
-  /** Envia a imagem do grupo ou do serviço; devolve o uuid para salvar no item. */
-  async enviarImagemItem(tipo: "grupo" | "servico", arquivo: File): Promise<string | null> {
-    return (await this.executar(() => this.$categoriaHttp.enviarImagemItem(tipo, arquivo)))?.uuid ?? null;
+  /** Envia a imagem do item; devolve o uuid para salvar nele. */
+  async enviarImagemCatalogo(nivel: NivelCatalogo, arquivo: File): Promise<string | null> {
+    const r = await this.executar(() =>
+      nivel === "categoria"
+        ? this.$categoriaHttp.enviarImagem(arquivo)
+        : this.$categoriaHttp.enviarImagemItem(nivel, arquivo),
+    );
+    return r?.uuid ?? null;
   }
 
   async excluirCategoria(uuid: string) {
@@ -219,36 +247,12 @@ export class ServicosService {
   }
 
   // Grupos (dentro da categoria)
-  async salvarGrupo(uuid: string | null, categoriaUuid: string, input: ItemInput) {
-    const r = await this.executar(
-      () => (uuid ? this.$categoriaHttp.alterarGrupo(uuid, input) : this.$categoriaHttp.incluirGrupo(categoriaUuid, input)),
-      "Grupo salvo",
-    );
-    return r !== null;
-  }
-
   async excluirGrupo(uuid: string) {
     if (!(await this.$confirmacao.execute("Excluir este grupo? Esta ação não pode ser desfeita."))) return false;
     return (await this.executar(() => this.$categoriaHttp.excluirGrupo(uuid), "Grupo excluído")) !== null;
   }
 
   // Serviços (dentro do grupo)
-  async salvarServico(uuid: string | null, grupoUuid: string, input: ServicoInput) {
-    if (uuid) return (await this.executar(() => this.$categoriaHttp.alterarServico(uuid, input), "Serviço salvo")) !== null;
-    const r = await this.executar(() => this.$categoriaHttp.incluirServico(grupoUuid, input));
-    if (!r) return false;
-    // Quem já oferecia o grupo inteiro passa a oferecer o serviço novo.
-    const ligados = r.data?.ligados ?? 0;
-    this.$q.notify({
-      type: "positive",
-      message:
-        ligados > 0
-          ? `Serviço criado e incluído para ${ligados} ${ligados === 1 ? "prestador" : "prestadores"}`
-          : "Serviço salvo",
-    });
-    return true;
-  }
-
   async excluirServico(uuid: string) {
     if (!(await this.$confirmacao.execute("Excluir este serviço? Esta ação não pode ser desfeita."))) return false;
     return (await this.executar(() => this.$categoriaHttp.excluirServico(uuid), "Serviço excluído")) !== null;

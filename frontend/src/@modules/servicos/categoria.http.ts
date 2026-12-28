@@ -34,11 +34,13 @@ export type GrupoNo = ItemNo & { servicos: ServicoNo[] };
 /** Categoria com seus grupos e serviços (o painel recebe a árvore inteira, inclusive inativos). */
 export type CategoriaNo = Categoria & { grupos: GrupoNo[] };
 
-/** Grupo e serviço: nome 1..80; não mudam de pai (o pai só vai na inclusão). */
 /** O que o catálogo base criou; `existentes` conta itens do catálogo que já existiam e ficaram como estavam. */
 export type ResultadoCatalogo = { categorias: number; grupos: number; servicos: number; existentes: number; ligados: number };
 
-/** `imagemArquivoUuid`: ausente mantém a imagem, null remove, uuid troca (arquivo já confirmado). */
+/**
+ * Grupo e serviço: nome 1..80; não mudam de pai (o pai só vai na inclusão).
+ * `imagemArquivoUuid`: ausente mantém a imagem, null remove, uuid troca (arquivo já confirmado).
+ */
 export type ItemInput = {
   nome: string;
   icone?: string | null;
@@ -59,6 +61,12 @@ export type CategoriaInput = {
   imagemArquivoUuid?: string | null;
 };
 
+/** Os três níveis da árvore. */
+export type NivelCatalogo = "categoria" | "grupo" | "servico";
+export type NoCatalogo = CategoriaNo | GrupoNo | ServicoNo;
+/** Alteração de um item: só os campos presentes mudam. Na categoria, `ativo` vai para a API como `ativa`. */
+export type MudancaItem = Partial<ServicoInput>;
+
 export class CategoriaHttp {
   constructor(readonly http: HttpClient) {}
 
@@ -70,7 +78,7 @@ export class CategoriaHttp {
     return this.http.post("servicos/painel/categorias", input);
   }
 
-  async alterar(uuid: string, input: CategoriaInput) {
+  async alterar(uuid: string, input: Partial<CategoriaInput>) {
     return this.http.patch(`servicos/painel/categorias/${uuid}`, input);
   }
 
@@ -100,7 +108,7 @@ export class CategoriaHttp {
     return this.http.post("servicos/painel/grupos", { categoriaUuid, ...input });
   }
 
-  async alterarGrupo(uuid: string, input: ItemInput) {
+  async alterarGrupo(uuid: string, input: Partial<ItemInput>) {
     return this.http.patch(`servicos/painel/grupos/${uuid}`, input);
   }
 
@@ -113,7 +121,7 @@ export class CategoriaHttp {
     return this.http.post("servicos/painel/servicos", { grupoUuid, ...input });
   }
 
-  async alterarServico(uuid: string, input: ServicoInput) {
+  async alterarServico(uuid: string, input: Partial<ServicoInput>) {
     return this.http.patch(`servicos/painel/servicos/${uuid}`, input);
   }
 
