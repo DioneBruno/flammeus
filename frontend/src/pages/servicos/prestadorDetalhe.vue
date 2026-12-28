@@ -21,73 +21,65 @@
       <q-btn v-if="prestador.status === 'aprovado' || prestador.status === 'suspenso'" outline no-caps color="primary" icon="workspace_premium" label="Trocar plano" @click="abrirTrocarPlano" />
     </div>
 
-    <div v-if="prestador" class="row q-col-gutter-md">
-      <div class="col-12 col-md-6">
-        <q-card flat bordered>
-          <q-card-section>
-            <div class="text-subtitle1 text-weight-medium q-mb-sm">Cadastro</div>
-            <div class="text-caption text-grey-7">{{ prestador.pessoa.tipo === "PF" ? "CPF" : "CNPJ" }}</div>
-            <div class="q-mb-sm">{{ formatarDocumento(prestador.pessoa.documento) }}</div>
-            <div class="text-caption text-grey-7">Contato</div>
-            <div class="q-mb-sm">{{ formatarTelefone(prestador.pessoa.telefone) }} {{ prestador.pessoa.email ?? "" }}</div>
-            <div class="text-caption text-grey-7">Descrição</div>
-            <div class="q-mb-sm" style="white-space: pre-wrap">{{ prestador.descricao ?? "-" }}</div>
-            <div class="text-caption text-grey-7">Plano</div>
-            <div class="q-mb-sm">{{ prestador.plano?.nome ?? "-" }}</div>
-            <div v-if="prestador.motivoStatus">
-              <div class="text-caption text-grey-7">Motivo</div>
-              <div class="q-mb-sm">{{ prestador.motivoStatus }}</div>
-            </div>
-            <div class="text-caption text-grey-7">Nota</div>
-            <div>{{ prestador.notaMedia === null ? "Sem avaliações" : `${prestador.notaMedia.toFixed(1)} (${prestador.avaliacoesQtd})` }}</div>
-          </q-card-section>
-        </q-card>
-      </div>
-      <div class="col-12 col-md-6">
-        <q-card flat bordered class="q-mb-md">
-          <q-card-section>
-            <div class="text-subtitle1 text-weight-medium q-mb-sm">
-              Serviços <span v-if="prestador.servicos.length" class="text-grey-6">({{ prestador.servicos.length }})</span>
-            </div>
-            <q-chip v-for="s in prestador.servicos" :key="s.uuid" dense :label="s.nome" />
-            <div v-if="!prestador.servicos.length" class="text-grey-6">Nenhum</div>
-          </q-card-section>
-        </q-card>
-        <q-card flat bordered>
-          <q-card-section>
-            <div class="text-subtitle1 text-weight-medium q-mb-sm">Cidades atendidas</div>
-            <q-chip v-for="c in prestador.cidades" :key="c.ibge" dense :label="`${c.nome}/${c.uf}`" />
-            <div v-if="!prestador.cidades.length" class="text-grey-6">Nenhuma</div>
-          </q-card-section>
-        </q-card>
-      </div>
+    <template v-if="prestador">
+      <q-tabs v-model="aba" dense outside-arrows no-caps align="left" class="text-grey-7" active-color="primary">
+        <q-tab name="cadastro" label="Cadastro" />
+        <q-tab name="servicos" :label="prestador.servicos.length ? `Serviços (${prestador.servicos.length})` : 'Serviços'" />
+        <q-tab name="cidades" label="Cidades atendidas" />
+        <q-tab name="fotos" label="Foto e portfólio" />
+        <q-tab name="avaliacoes" label="Avaliações" />
+      </q-tabs>
+      <q-separator class="q-mb-md" />
 
-      <div class="col-12">
-        <q-card flat bordered>
-          <q-card-section>
-            <div class="text-subtitle1 text-weight-medium q-mb-sm">Foto e portfólio</div>
-            <div class="row q-gutter-sm">
-              <q-img v-for="f in fotos" :key="f.uuid" :src="f.url" style="width: 140px; height: 140px" fit="cover" />
-            </div>
-            <div v-if="!fotos.length" class="text-grey-6">Sem fotos</div>
-          </q-card-section>
-        </q-card>
-      </div>
-
-      <div class="col-12">
-        <q-card flat bordered>
-          <q-card-section>
-            <div class="text-subtitle1 text-weight-medium q-mb-sm">Avaliações</div>
-            <div v-if="!prestador.avaliacoes.length" class="text-grey-6">Nenhuma avaliação</div>
-            <div v-for="a in prestador.avaliacoes" :key="a.uuid" class="q-mb-sm">
-              <q-rating :model-value="a.nota" readonly size="1em" color="amber" :max="5" />
-              <span class="text-caption text-grey-7 q-ml-sm">{{ a.cliente ?? "-" }} · {{ formatarDataHora(a.createdAt) }}</span>
-              <div v-if="a.comentario" :class="{ 'text-grey-6 text-strike': a.comentarioOculto }">{{ a.comentario }}</div>
-            </div>
-          </q-card-section>
-        </q-card>
-      </div>
-    </div>
+      <q-card v-show="aba === 'cadastro'" flat bordered>
+        <q-card-section>
+          <div class="text-caption text-grey-7">{{ prestador.pessoa.tipo === "PF" ? "CPF" : "CNPJ" }}</div>
+          <div class="q-mb-sm">{{ formatarDocumento(prestador.pessoa.documento) }}</div>
+          <div class="text-caption text-grey-7">Contato</div>
+          <div class="q-mb-sm">{{ formatarTelefone(prestador.pessoa.telefone) }} {{ prestador.pessoa.email ?? "" }}</div>
+          <div class="text-caption text-grey-7">Descrição</div>
+          <div class="q-mb-sm" style="white-space: pre-wrap">{{ prestador.descricao ?? "-" }}</div>
+          <div class="text-caption text-grey-7">Plano</div>
+          <div class="q-mb-sm">{{ prestador.plano?.nome ?? "-" }}</div>
+          <div v-if="prestador.motivoStatus">
+            <div class="text-caption text-grey-7">Motivo</div>
+            <div class="q-mb-sm">{{ prestador.motivoStatus }}</div>
+          </div>
+          <div class="text-caption text-grey-7">Nota</div>
+          <div>{{ prestador.notaMedia === null ? "Sem avaliações" : `${prestador.notaMedia.toFixed(1)} (${prestador.avaliacoesQtd})` }}</div>
+        </q-card-section>
+      </q-card>
+      <q-card v-show="aba === 'servicos'" flat bordered>
+        <q-card-section>
+          <q-chip v-for="s in prestador.servicos" :key="s.uuid" dense :label="s.nome" />
+          <div v-if="!prestador.servicos.length" class="text-grey-6">Nenhum</div>
+        </q-card-section>
+      </q-card>
+      <q-card v-show="aba === 'cidades'" flat bordered>
+        <q-card-section>
+          <q-chip v-for="c in prestador.cidades" :key="c.ibge" dense :label="`${c.nome}/${c.uf}`" />
+          <div v-if="!prestador.cidades.length" class="text-grey-6">Nenhuma</div>
+        </q-card-section>
+      </q-card>
+      <q-card v-show="aba === 'fotos'" flat bordered>
+        <q-card-section>
+          <div class="row q-gutter-sm">
+            <q-img v-for="f in fotos" :key="f.uuid" :src="f.url" style="width: 140px; height: 140px" fit="cover" />
+          </div>
+          <div v-if="!fotos.length" class="text-grey-6">Sem fotos</div>
+        </q-card-section>
+      </q-card>
+      <q-card v-show="aba === 'avaliacoes'" flat bordered>
+        <q-card-section>
+          <div v-if="!prestador.avaliacoes.length" class="text-grey-6">Nenhuma avaliação</div>
+          <div v-for="a in prestador.avaliacoes" :key="a.uuid" class="q-mb-sm">
+            <q-rating :model-value="a.nota" readonly size="1em" color="amber" :max="5" />
+            <span class="text-caption text-grey-7 q-ml-sm">{{ a.cliente ?? "-" }} · {{ formatarDataHora(a.createdAt) }}</span>
+            <div v-if="a.comentario" :class="{ 'text-grey-6 text-strike': a.comentarioOculto }">{{ a.comentario }}</div>
+          </div>
+        </q-card-section>
+      </q-card>
+    </template>
 
     <q-dialog v-model="dialogoPlano" persistent>
       <q-card style="width: 420px; max-width: 95vw">
@@ -167,6 +159,7 @@ export default defineComponent({
     const $service = new ServicosService();
     const uuid = $route.params.uuid as string;
 
+    const aba = ref<"cadastro" | "servicos" | "cidades" | "fotos" | "avaliacoes">("cadastro");
     const prestador = ref<PrestadorDetalhe | null>(null);
     const planos = ref<Plano[]>([]);
     const fotos = ref<{ uuid: string; url: string }[]>([]);
@@ -246,6 +239,7 @@ export default defineComponent({
     onMounted(() => void carregar());
 
     return {
+      aba,
       prestador,
       fotos,
       dialogoPlano,
