@@ -20,7 +20,8 @@
     <div v-else-if="!pedidos.length" class="text-center text-grey-7 q-pa-lg">
       <div class="q-mb-md">Você ainda não fez nenhum pedido.</div>
       <q-btn
-        color="primary"
+        color="secondary"
+        text-color="primary"
         unelevated
         no-caps
         label="Pedir um serviço"

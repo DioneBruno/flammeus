@@ -32,8 +32,8 @@
    (`usuario` = apiKey Vonage, `senha` = apiSecret, `meta.remetente` opcional) e `status = 'ativo'`. Sem
    gateway da empresa o backend cai nas variáveis `NOTIFICACAO_VONAGE_APIKEY`/`NOTIFICACAO_VONAGE_APISECRET`
    (remetente "Vonage APIs"). O SMTP já era por empresa (gateway `email`) com fallback em `NOTIFICACAO_SMTP_*`.
-4. **Aparência** (nome, cor e ícone do app) pela tela do painel; sem isso o app usa o nome da empresa e a cor
-   `#1976d2`.
+4. **Aparência** pela tela do painel: salve o nome **7por7**, que sai nos SMS e e-mails (sem ele, vai o nome da
+   empresa). Cor e ícone salvos não têm efeito no app, que usa a identidade fixa da 7por7.
 5. **Login com Google (opcional):** ver [Google Cloud, passo a passo](#google-cloud-passo-a-passo).
 6. Criar a árvore **categoria › grupo › serviço** e os **planos** no painel (categoria ou grupo sem serviço visível não aparece no app). Prestador só recebe pedidos com plano atribuído.
 

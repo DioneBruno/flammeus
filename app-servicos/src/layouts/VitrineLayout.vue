@@ -1,17 +1,14 @@
 <template>
   <q-layout view="hHh lpR fFf">
-    <q-header class="bg-white text-grey-9" bordered>
+    <q-header class="bg-primary text-white">
       <q-toolbar class="barra">
-        <q-avatar size="32px" rounded>
-          <img :src="marca.icone" alt="" />
-        </q-avatar>
-        <q-toolbar-title class="text-weight-bold text-primary">{{
-          marca.nomeApp
-        }}</q-toolbar-title>
+        <router-link :to="{ name: 'vitrine' }" class="logo">
+          <img :src="LOGO_HORIZONTAL_CLARA" :alt="NOME_APP" />
+        </router-link>
+        <q-space />
         <q-btn
           flat
           no-caps
-          color="primary"
           label="Entrar"
           :to="{ name: 'entrar' }"
           @click="destino.limpar()"
@@ -26,15 +23,18 @@
 </template>
 
 <script setup lang="ts">
-import { useMarcaStore } from "src/stores/marca";
+import { LOGO_HORIZONTAL_CLARA, NOME_APP } from "src/@modules/servicos/marca";
 import { destino } from "src/@modules/sessao/destino";
-
-const marca = useMarcaStore();
 </script>
 
 <style scoped>
 .barra {
   max-width: 900px;
   margin: 0 auto;
+  min-height: 64px;
+}
+.logo img {
+  display: block;
+  height: 48px;
 }
 </style>

@@ -34,7 +34,8 @@
       />
       <q-btn
         type="submit"
-        color="primary"
+        color="secondary"
+        text-color="primary"
         unelevated
         no-caps
         label="Enviar avaliação"

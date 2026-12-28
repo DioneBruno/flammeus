@@ -3,7 +3,7 @@ import type { PedidoStatus } from "./pedido.http";
 export const STATUS_PEDIDO: Record<PedidoStatus, { texto: string; cor: string }> = {
   aberto: { texto: "Aberto", cor: "primary" },
   contratado: { texto: "Contratado", cor: "positive" },
-  finalizado: { texto: "Finalizado", cor: "teal" },
+  finalizado: { texto: "Finalizado", cor: "teal-9" },
   avaliado: { texto: "Avaliado", cor: "grey-7" },
   nao_realizado: { texto: "Não realizado", cor: "negative" },
   cancelado: { texto: "Cancelado", cor: "grey-7" },

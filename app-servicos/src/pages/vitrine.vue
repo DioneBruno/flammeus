@@ -1,104 +1,105 @@
 <template>
-  <q-page class="vitrine">
-    <div class="text-h5 text-weight-bold q-mb-xs">
-      Que serviço você precisa?
-    </div>
-    <div class="text-body1 text-grey-8 q-mb-md">
-      Busque ou escolha uma categoria, conte o que precisa e receba o contato de
-      profissionais da sua cidade.
-    </div>
-
-    <div v-if="carregando" class="text-center q-pa-lg">
-      <q-spinner color="primary" size="32px" />
-    </div>
-    <div v-else-if="erro" class="text-center q-pa-lg">
-      <div class="text-grey-7 q-mb-sm">
-        Não foi possível carregar os serviços.
+  <q-page>
+    <topo-marca titulo="Do que você precisa?" :logo="false" largura="900px">
+      <div class="text-body1 q-mt-sm">
+        Busque ou escolha uma categoria, conte o que precisa e receba o contato
+        de profissionais da sua cidade.
       </div>
-      <q-btn
-        flat
-        no-caps
-        color="primary"
-        label="Tentar de novo"
-        @click="carregar"
-      />
-    </div>
-    <div v-else-if="!categorias.length" class="text-grey-7 q-pa-md">
-      Nenhum serviço disponível no momento.
-    </div>
-    <template v-else>
       <busca-servicos
+        v-if="!erro && categorias.length"
         :arvore="categorias"
-        class="q-mb-lg"
+        class="busca-topo q-mt-md"
         @escolher="pedir"
         @buscando="buscando = $event"
       />
+    </topo-marca>
 
-      <template v-if="!buscando">
-        <div class="text-subtitle1 text-weight-bold q-mb-sm">Categorias</div>
-        <div class="row q-col-gutter-sm">
-          <div v-for="c in categorias" :key="c.uuid" class="col-6 col-sm-4">
-            <q-card
-              flat
-              bordered
-              class="categoria cursor-pointer"
-              v-ripple
-              tabindex="0"
-              role="link"
-              @click="abrir(c.uuid)"
-              @keyup.enter="abrir(c.uuid)"
-            >
-              <q-img
-                v-if="c.imagemUrl"
-                :src="c.imagemUrl"
-                :alt="c.nome"
-                :ratio="4 / 3"
-                fit="cover"
-              />
-              <div v-else class="sem-imagem flex flex-center">
-                <q-icon
-                  :name="c.icone || 'build'"
-                  size="44px"
-                  color="primary"
-                />
-              </div>
-              <q-card-section class="q-py-sm">
-                <div class="text-body1 text-weight-medium ellipsis-2-lines">
-                  {{ c.nome }}
-                </div>
-                <div class="text-caption text-grey-7">{{ resumo(c) }}</div>
-              </q-card-section>
-            </q-card>
-          </div>
-        </div>
-      </template>
-    </template>
-
-    <q-card flat bordered class="q-mt-xl q-pa-md bg-white">
-      <div class="row items-center no-wrap q-gutter-x-md">
-        <q-icon name="handyman" size="36px" color="primary" />
-        <div class="col">
-          <div class="text-subtitle1 text-weight-medium">
-            Você presta algum desses serviços?
-          </div>
-          <div class="text-body2 text-grey-8">
-            Cadastre-se e receba pedidos de clientes da sua região.
-          </div>
-        </div>
+    <div class="vitrine">
+      <div v-if="carregando" class="text-center q-pa-lg">
+        <q-spinner color="primary" size="32px" />
       </div>
-      <q-btn
-        outline
-        no-caps
-        color="primary"
-        label="Quero trabalhar"
-        class="full-width q-mt-md"
-        @click="queroTrabalhar"
-      />
-    </q-card>
+      <div v-else-if="erro" class="text-center q-pa-lg">
+        <div class="text-grey-7 q-mb-sm">
+          Não foi possível carregar os serviços.
+        </div>
+        <q-btn
+          flat
+          no-caps
+          color="primary"
+          label="Tentar de novo"
+          @click="carregar"
+        />
+      </div>
+      <div v-else-if="!categorias.length" class="text-grey-7 q-pa-md">
+        Nenhum serviço disponível no momento.
+      </div>
+      <template v-else>
+        <template v-if="!buscando">
+          <div class="text-subtitle1 text-weight-bold q-mb-sm">Categorias</div>
+          <div class="row q-col-gutter-sm">
+            <div v-for="c in categorias" :key="c.uuid" class="col-6 col-sm-4">
+              <q-card
+                flat
+                bordered
+                class="categoria cursor-pointer"
+                v-ripple
+                tabindex="0"
+                role="link"
+                @click="abrir(c.uuid)"
+                @keyup.enter="abrir(c.uuid)"
+              >
+                <q-img
+                  v-if="c.imagemUrl"
+                  :src="c.imagemUrl"
+                  :alt="c.nome"
+                  :ratio="4 / 3"
+                  fit="cover"
+                />
+                <div v-else class="sem-imagem flex flex-center">
+                  <q-icon
+                    :name="c.icone || 'build'"
+                    size="44px"
+                    color="primary"
+                  />
+                </div>
+                <q-card-section class="q-py-sm">
+                  <div class="text-body1 text-weight-medium ellipsis-2-lines">
+                    {{ c.nome }}
+                  </div>
+                  <div class="text-caption text-grey-7">{{ resumo(c) }}</div>
+                </q-card-section>
+              </q-card>
+            </div>
+          </div>
+        </template>
+      </template>
 
-    <q-page-sticky position="bottom" :offset="[0, 16]" expand class="q-px-md">
-      <!-- <q-btn unelevated no-caps color="primary" icon="add_circle" label="Pedir um serviço" class="botao-grande botao-pedir shadow-3" @click="pedir()" /> -->
-    </q-page-sticky>
+      <q-card flat bordered class="q-mt-xl q-pa-md bg-white">
+        <div class="row items-center no-wrap q-gutter-x-md">
+          <q-icon name="handyman" size="36px" color="primary" />
+          <div class="col">
+            <div class="text-subtitle1 text-weight-medium">
+              Você presta algum desses serviços?
+            </div>
+            <div class="text-body2 text-grey-8">
+              Cadastre-se e receba pedidos de clientes da sua região.
+            </div>
+          </div>
+        </div>
+        <q-btn
+          outline
+          no-caps
+          color="primary"
+          label="Quero trabalhar"
+          class="full-width q-mt-md"
+          @click="queroTrabalhar"
+        />
+      </q-card>
+
+      <q-page-sticky position="bottom" :offset="[0, 16]" expand class="q-px-md">
+        <!-- <q-btn unelevated no-caps color="secondary" text-color="primary" icon="add_circle" label="Pedir um serviço" class="botao-grande botao-pedir shadow-3" @click="pedir()" /> -->
+      </q-page-sticky>
+    </div>
   </q-page>
 </template>
 
@@ -106,6 +107,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import BuscaServicos from "components/BuscaServicos.vue";
+import TopoMarca from "components/TopoMarca.vue";
 import { useCatalogoStore } from "src/stores/catalogo";
 import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
 import { destino } from "src/@modules/sessao/destino";

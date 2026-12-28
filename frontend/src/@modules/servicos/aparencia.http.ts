@@ -27,13 +27,4 @@ export class AparenciaHttp {
   async salvar(input: AparenciaInput): Promise<{ data: Aparencia }> {
     return this.http.put("servicos/painel/aparencia", input);
   }
-
-  /** Envia o ícone ao backend (multipart, como no Imóveis); ele grava no storage e devolve o uuid. */
-  async enviarIcone(arquivo: File): Promise<{ uuid: string }> {
-    const form = new FormData();
-    form.append("arquivo", arquivo);
-    return this.http.post("servicos/painel/arquivos/icone-app", form, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
-  }
 }

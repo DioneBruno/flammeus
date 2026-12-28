@@ -18,7 +18,7 @@
       lazy-rules
     />
 
-    <q-btn type="submit" color="primary" label="Entrar" class="botao-grande" no-caps unelevated :loading="enviando" />
+    <q-btn type="submit" color="secondary" text-color="primary" label="Entrar" class="botao-grande" no-caps unelevated :loading="enviando" />
 
     <div class="row justify-between items-center">
       <q-btn flat no-caps color="primary" label="Voltar" @click="emit('voltar')" />

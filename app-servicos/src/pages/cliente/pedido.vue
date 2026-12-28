@@ -51,7 +51,7 @@
       </q-card>
 
       <div v-if="detalhe.pedido.status === 'finalizado'" class="q-mb-md">
-        <q-btn color="primary" unelevated no-caps icon="star" label="Avaliar o serviço" class="full-width botao-grande" :to="{ name: 'pedido-avaliar', params: { uuid } }" />
+        <q-btn color="secondary" text-color="primary" unelevated no-caps icon="star" label="Avaliar o serviço" class="full-width botao-grande" :to="{ name: 'pedido-avaliar', params: { uuid } }" />
       </div>
       <div v-if="mostrarNaoRealizado" class="q-mb-md">
         <q-btn outline color="negative" no-caps label="O serviço não foi realizado" class="full-width botao-grande" :to="{ name: 'pedido-nao-realizado', params: { uuid } }" />
@@ -62,7 +62,7 @@
         {{ detalhe.pedido.status === "aberto" ? "Ainda ninguém respondeu. Avisaremos você quando alguém se interessar." : "Nenhum prestador conversou neste pedido." }}
       </div>
       <cartao-prestador v-for="i in detalhe.interessados" :key="i.prestadorUuid" :interessado="i" :contratado="i.prestadorUuid === detalhe.pedido.prestadorContratadoUuid">
-        <q-btn color="primary" unelevated no-caps icon="chat" label="Conversar" :to="{ name: 'conversa', params: { uuid: i.conversaUuid } }" />
+        <q-btn color="secondary" text-color="primary" unelevated no-caps icon="chat" label="Conversar" :to="{ name: 'conversa', params: { uuid: i.conversaUuid } }" />
         <q-btn v-if="detalhe.pedido.status === 'aberto'" color="positive" outline no-caps icon="handshake" label="Contratar" :loading="contratando === i.prestadorUuid" @click="contratar(i)" />
       </cartao-prestador>
 

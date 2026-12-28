@@ -47,7 +47,7 @@
         </q-card-section>
 
         <q-card-actions v-if="t.status === 'contratado'" class="q-px-md q-pb-md">
-          <q-btn color="primary" unelevated no-caps icon="done_all" label="Finalizei o serviço" class="full-width botao-grande" :loading="finalizando === t.uuid" @click="finalizar(t)" />
+          <q-btn color="secondary" text-color="primary" unelevated no-caps icon="done_all" label="Finalizei o serviço" class="full-width botao-grande" :loading="finalizando === t.uuid" @click="finalizar(t)" />
         </q-card-actions>
       </q-card>
     </template>

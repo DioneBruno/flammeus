@@ -2,10 +2,8 @@
   <q-layout view="hHh lpR fFf">
     <q-page-container>
       <q-page class="pagina column justify-center">
-        <q-avatar size="72px" rounded class="self-center q-mb-sm">
-          <img :src="marca.icone" alt="" />
-        </q-avatar>
-        <div class="text-h5 text-weight-bold text-primary q-mb-lg text-center">{{ marca.nomeApp }}</div>
+        <img :src="LOGO_VERTICAL" :alt="NOME_APP" class="logo self-center" />
+        <div class="text-subtitle1 text-weight-bold text-center q-mt-sm q-mb-lg">{{ SLOGAN }}</div>
         <router-view />
       </q-page>
     </q-page-container>
@@ -13,7 +11,11 @@
 </template>
 
 <script setup lang="ts">
-import { useMarcaStore } from "src/stores/marca";
-
-const marca = useMarcaStore();
+import { LOGO_VERTICAL, NOME_APP, SLOGAN } from "src/@modules/servicos/marca";
 </script>
+
+<style scoped>
+.logo {
+  height: 150px;
+}
+</style>

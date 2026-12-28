@@ -1,4 +1,15 @@
-// Cor primária padrão do Quasar; a empresa sobrescreve em runtime (boot `marca`).
-$primary: #1976d2;
-$secondary: #26a69a;
-$accent: #9c27b0;
+// Identidade 7por7. O lima ($secondary) é sempre preenchimento com texto marinho: não tem contraste sobre fundo claro.
+$primary: #182438;
+$secondary: #c5f65c;
+$accent: #c5f65c;
+$dark: #182438;
+$dark-page: #0f172a;
+$positive: #16a34a;
+$negative: #dc2626;
+$warning: #d97706;
+$info: #2563eb;
+
+$typography-font-family: "Manrope Variable", system-ui, sans-serif;
+$generic-border-radius: 12px;
+$button-border-radius: 12px;
+$separator-color: #e2e8f0;

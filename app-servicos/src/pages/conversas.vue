@@ -52,7 +52,7 @@ import { conversaHttp } from "src/@modules/servicos/conversa.http";
 import { aoVivo } from "src/@modules/servicos/aoVivo";
 import { formatarDataHora } from "src/@modules/servicos/formatar";
 import { statusPedido } from "src/@modules/servicos/status";
-import { useMarcaStore } from "src/stores/marca";
+import { ICONE_APP, NOME_APP } from "src/@modules/servicos/marca";
 
 /** Linha da lista: conversa com cliente/prestador ou com a equipe da empresa. */
 interface Linha {
@@ -66,7 +66,6 @@ interface Linha {
   status: "ativa" | "somente_leitura";
 }
 
-const marca = useMarcaStore();
 const conversas = ref<Linha[]>([]);
 const carregando = ref(true);
 const aba = ref<"andamento" | "arquivadas">("andamento");
@@ -106,8 +105,8 @@ async function carregar() {
       ...comEquipe.map((a) => ({
         ...a,
         rota: "atendimento" as const,
-        nome: marca.nomeApp,
-        fotoUrl: marca.iconeUrl,
+        nome: NOME_APP,
+        fotoUrl: ICONE_APP,
         ultimaMensagem: { ...a.ultimaMensagem, temArquivo: false },
       })),
     ];

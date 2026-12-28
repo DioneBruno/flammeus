@@ -27,7 +27,7 @@
       </div>
       <q-input v-model="form.cep" outlined label="CEP" inputmode="numeric" mask="#####-###" unmasked-value />
 
-      <q-btn type="submit" color="primary" unelevated no-caps label="Salvar" class="botao-grande" :loading="salvando" />
+      <q-btn type="submit" color="secondary" text-color="primary" unelevated no-caps label="Salvar" class="botao-grande" :loading="salvando" />
     </q-form>
 
     <section v-if="sessao.pessoa && !sessao.temGoogle && marca.googleClientId" class="q-my-lg column q-gutter-y-sm">

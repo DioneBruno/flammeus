@@ -1,5 +1,12 @@
+:root {
+  --fundo: #f8fafc;
+  --borda: #e2e8f0;
+  --suave: #334155;
+}
+
 body {
-  background: #f5f6f8;
+  background: var(--fundo);
+  color: $primary;
 }
 
 .pagina {
@@ -8,7 +15,64 @@ body {
   padding: 16px;
 }
 
+.q-btn--rectangle:not(.q-btn--dense) {
+  min-height: 48px;
+}
+.q-btn {
+  font-weight: 700;
+}
+.q-btn--rectangle.q-btn--dense {
+  min-height: 40px;
+}
 .botao-grande {
   min-height: 52px;
+  padding: 4px 8px; // cabe ícone e rótulo numa linha só, com dois botões lado a lado em 360px
   font-size: 1rem;
+}
+
+.q-card:not(.q-dialog__inner--maximized > .q-card) {
+  border-radius: 16px;
+}
+.q-card--bordered,
+.q-list--bordered {
+  border-color: var(--borda);
+}
+
+// Cinzas do Quasar que não chegam ao contraste AA sobre o fundo.
+.text-grey-7,
+.q-item__label--caption,
+.q-stepper__tab:not(.q-stepper__tab--active, .q-stepper__tab--done) {
+  color: #526175 !important;
+}
+
+// Texto pequeno em cor de status: tons escuros, para o contraste AA.
+.text-positive {
+  color: #166534 !important;
+}
+.text-warning {
+  color: #92400e !important;
+}
+.q-chip.bg-positive,
+.q-badge.bg-positive,
+.q-avatar.bg-positive,
+.q-btn.bg-positive {
+  background: #166534 !important;
+}
+
+// O Quasar zera o outline dos botões: por isso o !important.
+:focus-visible {
+  outline: 3px solid $primary !important;
+  outline-offset: 2px;
+}
+.bg-primary :focus-visible {
+  outline-color: $secondary !important;
+}
+// O campo já mostra o foco na própria borda.
+.q-field :focus-visible {
+  outline: none !important;
+}
+
+// Busca sobre o topo marinho: a dica embaixo do campo precisa ser clara.
+.busca-topo .q-field__bottom {
+  color: #cbd5e1;
 }

@@ -33,7 +33,7 @@
         <template #action><q-btn flat no-caps color="primary" label="Ver conversas" :to="{ name: 'conversas' }" /></template>
       </q-banner>
 
-      <q-btn v-else color="primary" unelevated no-caps icon="thumb_up" label="Tenho interesse" class="botao-grande full-width" :loading="enviando" @click="enviar" />
+      <q-btn v-else color="secondary" text-color="primary" unelevated no-caps icon="thumb_up" label="Tenho interesse" class="botao-grande full-width" :loading="enviando" @click="enviar" />
     </template>
   </q-page>
 </template>

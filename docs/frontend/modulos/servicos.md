@@ -40,7 +40,7 @@ topo dela limpa o destino; na tela de entrar, com destino guardado, aparece o av
 | `servicos.categorias` | `categoriaListar.vue` | **árvore** categoria → grupos → serviços (`GET /categorias` do painel, com inativos); em cada nível incluir, editar (nome, ordem, ativo), ativar/desativar e excluir (só admin; 409 "em uso" vira aviso); a categoria mantém ícone material e imagem (JPG/PNG/WebP, prévia, remover; sobe ao salvar) com miniatura; grupo e serviço têm nome, ícone, **imagem** (mesmo envio da categoria: `POST /grupos/imagem` e `POST /servicos/imagem`, multipart), ordem, ativo e **Mostrar no início do app** (grupo novo vem desligado, serviço novo ligado), com miniatura na árvore, etiqueta "No início" no grupo e "Fora do início" no serviço desmarcado de um grupo que está no início; "Novo grupo" na categoria, "Novo serviço" no grupo; inativos aparecem esmaecidos com a etiqueta Inativo; botão **Cadastrar Serviços Base** (só admin) pede confirmação, chama `POST /catalogo-base`, avisa "Importados: X categorias, Y grupos, Z serviços (N já existiam)" (ou "Nada novo…") e recarrega a árvore |
 | `servicos.cidades` | `cidadeListar.vue` | cidades atendidas (cidade, UF, quantidade de perímetros; "Sem perímetro" em destaque). Diálogo em tela cheia: busca do município (`GET /municipios`) e `components/servicos/EditorPerimetros.vue` (Leaflet + OpenStreetMap): "Novo perímetro" → clicar no mapa marca os pontos do contorno (tracejado), "Desfazer ponto", "Concluir perímetro" (mínimo 3) ou "Cancelar"; clicar num perímetro (ou no chip dele) seleciona e permite excluir; vários perímetros por cidade. Sem perímetros, o mapa tenta centralizar na cidade escolhida (busca do Nominatim/OpenStreetMap). Excluir só admin |
 | `servicos.planos` | `planoListar.vue` | CRUD (nome, prioridade, atraso do aviso em minutos; valor e dias grátis para a etapa 2); excluir só admin |
-| `servicos.aparencia` | `aparencia.vue` | nome do app, cor primária (`#RRGGBB`), ícone PNG (envio por URL pré-assinada) e **Client ID do Google** (opcional; vazio usa o do ambiente; ver [Google Cloud](../../backend/modulos/servicos.md#google-cloud-passo-a-passo)) |
+| `servicos.aparencia` | `aparencia.vue` | nome do app (usado nos SMS e e-mails) e **Client ID do Google** (opcional; vazio usa o do ambiente; ver [Google Cloud](../../backend/modulos/servicos.md#google-cloud-passo-a-passo)) |
 
 **Filtros por categoria e serviço.** `components/servicos/FiltroCategoriaServico.vue` (usado em `prestadorListar` e `pedidoListar`): select de Categoria e select de Serviço com busca sem acento; o de serviço mostra "Categoria › Grupo" embaixo de cada opção e se restringe à categoria escolhida. As opções vêm da árvore do painel (`servicos.service.ts`) e os filtros seguem como `categoria` e `servico` na consulta. Nos detalhes de pedido e de prestador aparecem os serviços em vez das categorias.
 
@@ -52,10 +52,13 @@ O frontend não tem suíte de testes: `npm run lint`, `npx quasar build` e confe
 ## App de cliente e prestador (`app-servicos/`)
 
 Quasar 2 + Vue 3 + TypeScript + Pinia em modo **PWA**, organizado como o `frontend/` (`@modules/`, `pages/`,
-`boot/`, `stores/`, `components/`). A **marca** (nome, cor, ícone) vem do backend pelo domínio
-(`/servicos/publico/layout`) e o **manifest** é dinâmico (`/servicos/publico/manifest.webmanifest`, ligado em
-`stores/marca.ts`), então a mesma build serve várias empresas. A empresa é resolvida pela `Origin`; o app **não**
-envia `Tenant`.
+`boot/`, `stores/`, `components/`). A **marca é fixa: 7por7**. Nome, slogan e logos ficam em
+`src/@modules/servicos/marca.ts`, as cores em `src/css/quasar.variables.scss` e o manifest em `src-pwa/manifest.json`;
+nome, cor e ícone do backend são ignorados. De `/servicos/publico/layout` o app (`stores/marca.ts`) só usa os limites de
+mídia, o Client ID do Google e a chave do Maps. A empresa é resolvida pela `Origin`; o app **não** envia `Tenant`.
+
+**Cores:** `primary` é o marinho (links, ícones, botões secundários) e `secondary` o lima, só como preenchimento com
+texto marinho (`color="secondary" text-color="primary"`), na ação principal da tela.
 
 ### Telas
 
@@ -113,7 +116,7 @@ o e-mail aparece como link `mailto:`. `/token-generate` e `/servicos/publico/cad
 Sessão: `boot/axios.ts` trata o 401. Com `deviceToken` guardado, troca-o por um token novo **uma vez** (promessa
 única para as requisições simultâneas) e repete a requisição; só se falhar limpa a sessão e vai para `/entrar`.
 O token novo reconecta o socket. Se o `entrar` falhar depois de validar o código, o `deviceToken` emitido é
-revogado. A marca (`stores/marca.ts`) espera o layout por no máximo 5 s no boot; depois segue com o padrão.
+revogado. A configuração (`stores/marca.ts`) espera o layout por no máximo 5 s no boot; depois o app abre sem ela.
 
 Tempo real: `boot/socket.ts` conecta em `<URL_API>/servicos` com o JWT no handshake e reconecta sozinho, exceto
 quando o servidor responde "não autorizado" (aí espera o token mudar); em "erro temporário" religa com espera

@@ -24,7 +24,7 @@
     <template v-else>
       <player-audio :src="gravacao.previewUrl" />
       <div class="row q-gutter-x-sm">
-        <q-btn color="primary" unelevated no-caps :label="rotuloUsar" class="col botao-grande" @click="usar" />
+        <q-btn color="secondary" text-color="primary" unelevated no-caps :label="rotuloUsar" class="col botao-grande" @click="usar" />
         <q-btn flat no-caps color="primary" label="Gravar de novo" @click="descartar" />
       </div>
     </template>

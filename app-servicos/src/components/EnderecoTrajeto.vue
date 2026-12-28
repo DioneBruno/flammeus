@@ -79,7 +79,8 @@
             type="submit"
             unelevated
             no-caps
-            color="primary"
+            color="secondary"
+            text-color="primary"
             label="Continuar"
             :loading="buscando || preenchendo"
           />

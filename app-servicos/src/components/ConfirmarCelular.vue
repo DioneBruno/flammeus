@@ -22,7 +22,7 @@
             :rules="[(v: string) => [10, 11].includes(v?.length) || 'Informe o DDD e o número']"
             lazy-rules
           />
-          <q-btn type="submit" color="primary" label="Receber código" class="botao-grande" no-caps unelevated :loading="enviando" />
+          <q-btn type="submit" color="secondary" text-color="primary" label="Receber código" class="botao-grande" no-caps unelevated :loading="enviando" />
         </q-form>
 
         <q-form v-else class="column q-gutter-y-md" @submit.prevent="confirmar">
@@ -42,7 +42,7 @@
             :rules="[(v: string) => v?.length === 6 || 'Digite os 6 dígitos']"
             lazy-rules
           />
-          <q-btn type="submit" color="primary" label="Confirmar" class="botao-grande" no-caps unelevated :loading="enviando" />
+          <q-btn type="submit" color="secondary" text-color="primary" label="Confirmar" class="botao-grande" no-caps unelevated :loading="enviando" />
           <div class="row justify-between items-center">
             <q-btn flat no-caps color="primary" label="Trocar celular" @click="voltar" />
             <q-btn

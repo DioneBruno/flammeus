@@ -465,9 +465,4 @@ export class ServicosService {
   async salvarAparencia(input: AparenciaInput) {
     return this.executarDados(() => this.$aparenciaHttp.salvar(input), "Aparência salva");
   }
-
-  /** solicitar -> PUT direto na URL presignada (sem Authorization) -> confirmar. Devolve o uuid do arquivo. */
-  async enviarIcone(arquivo: File): Promise<string | null> {
-    return (await this.executar(() => this.$aparenciaHttp.enviarIcone(arquivo)))?.uuid ?? null;
-  }
 }

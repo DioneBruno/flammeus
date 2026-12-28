@@ -1,52 +1,55 @@
 <template>
-  <q-page class="pagina">
-    <div class="text-h6 q-mb-md">Pedidos para mim</div>
+  <q-page>
+    <topo-marca titulo="Pedidos para mim" />
 
-    <template v-if="!sessao.prestador">
-      <div class="text-grey-8 q-mb-md">Você ainda não enviou seu perfil de prestador.</div>
-      <q-btn color="primary" unelevated no-caps label="Quero oferecer serviços" class="botao-grande full-width" :to="{ name: 'queroTrabalhar' }" />
-    </template>
+    <div class="pagina">
+      <template v-if="!sessao.prestador">
+        <div class="text-grey-8 q-mb-md">Você ainda não enviou seu perfil de prestador.</div>
+        <q-btn color="secondary" text-color="primary" unelevated no-caps label="Quero oferecer serviços" class="botao-grande full-width" :to="{ name: 'queroTrabalhar' }" />
+      </template>
 
-    <template v-else-if="sessao.prestador.status !== 'aprovado'">
-      <status-prestador :prestador="sessao.prestador" class="q-mb-md" />
-      <div class="text-grey-8 q-mb-md">
-        {{ explicacao }}
-      </div>
-      <q-btn outline color="primary" no-caps label="Ver meu perfil" class="botao-grande full-width" :to="{ name: 'queroTrabalhar' }" />
-    </template>
+      <template v-else-if="sessao.prestador.status !== 'aprovado'">
+        <status-prestador :prestador="sessao.prestador" class="q-mb-md" />
+        <div class="text-grey-8 q-mb-md">
+          {{ explicacao }}
+        </div>
+        <q-btn outline color="primary" no-caps label="Ver meu perfil" class="botao-grande full-width" :to="{ name: 'queroTrabalhar' }" />
+      </template>
 
-    <template v-else>
-      <div v-if="carregando" class="text-center q-pa-lg"><q-spinner color="primary" size="32px" /></div>
-      <div v-else-if="!pedidos.length" class="text-center text-grey-7 q-pa-lg">
-        Nenhum pedido para você agora. Quando chegar um pedido na sua área, ele aparece aqui.
-      </div>
-      <q-list v-else separator bordered class="bg-white rounded-borders">
-        <q-item v-for="p in pedidos" :key="p.uuid" clickable :to="{ name: 'prestador-pedido', params: { uuid: p.uuid } }">
-          <q-item-section>
-            <q-item-label class="text-weight-medium">{{ p.titulo }}</q-item-label>
-            <q-item-label caption>{{ p.categoria }} › {{ p.servico }} · {{ [p.bairro, p.cidade].filter(Boolean).join(", ") }}</q-item-label>
-            <q-item-label v-if="p.trajeto" caption>
-              <q-icon name="route" class="q-mr-xs" />{{ formatarKm(p.trajeto.distanciaKm) }} até {{ p.trajeto.destino.cidade ?? "fora da área" }}
-            </q-item-label>
-            <q-item-label caption>
-              <span v-if="p.quando">{{ p.quando }} · </span>{{ formatarDataHora(p.criadoEm) }}
-              <q-icon v-if="p.midias.fotos" name="photo_camera" class="q-ml-sm" /><span v-if="p.midias.fotos"> {{ p.midias.fotos }}</span>
-              <q-icon v-if="p.midias.videos" name="videocam" class="q-ml-sm" /><span v-if="p.midias.videos"> {{ p.midias.videos }}</span>
-              <q-icon v-if="p.midias.audios" name="mic" class="q-ml-sm" /><span v-if="p.midias.audios"> {{ p.midias.audios }}</span>
-            </q-item-label>
-          </q-item-section>
-          <q-item-section side>
-            <q-chip v-if="p.jaConversando" dense color="positive" text-color="white" label="Você já respondeu" />
-            <q-icon v-else name="chevron_right" />
-          </q-item-section>
-        </q-item>
-      </q-list>
-    </template>
+      <template v-else>
+        <div v-if="carregando" class="text-center q-pa-lg"><q-spinner color="primary" size="32px" /></div>
+        <div v-else-if="!pedidos.length" class="text-center text-grey-7 q-pa-lg">
+          Nenhum pedido para você agora. Quando chegar um pedido na sua área, ele aparece aqui.
+        </div>
+        <q-list v-else separator bordered class="bg-white rounded-borders">
+          <q-item v-for="p in pedidos" :key="p.uuid" clickable :to="{ name: 'prestador-pedido', params: { uuid: p.uuid } }">
+            <q-item-section>
+              <q-item-label class="text-weight-medium">{{ p.titulo }}</q-item-label>
+              <q-item-label caption>{{ p.categoria }} › {{ p.servico }} · {{ [p.bairro, p.cidade].filter(Boolean).join(", ") }}</q-item-label>
+              <q-item-label v-if="p.trajeto" caption>
+                <q-icon name="route" class="q-mr-xs" />{{ formatarKm(p.trajeto.distanciaKm) }} até {{ p.trajeto.destino.cidade ?? "fora da área" }}
+              </q-item-label>
+              <q-item-label caption>
+                <span v-if="p.quando">{{ p.quando }} · </span>{{ formatarDataHora(p.criadoEm) }}
+                <q-icon v-if="p.midias.fotos" name="photo_camera" class="q-ml-sm" /><span v-if="p.midias.fotos"> {{ p.midias.fotos }}</span>
+                <q-icon v-if="p.midias.videos" name="videocam" class="q-ml-sm" /><span v-if="p.midias.videos"> {{ p.midias.videos }}</span>
+                <q-icon v-if="p.midias.audios" name="mic" class="q-ml-sm" /><span v-if="p.midias.audios"> {{ p.midias.audios }}</span>
+              </q-item-label>
+            </q-item-section>
+            <q-item-section side>
+              <q-chip v-if="p.jaConversando" dense color="positive" text-color="white" label="Você já respondeu" />
+              <q-icon v-else name="chevron_right" />
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </template>
+    </div>
   </q-page>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import TopoMarca from "components/TopoMarca.vue";
 import StatusPrestador from "components/StatusPrestador.vue";
 import { aoVivo, RECONECTOU } from "src/@modules/servicos/aoVivo";
 import { formatarDataHora } from "src/@modules/servicos/formatar";

@@ -67,7 +67,8 @@
         <q-btn
           unelevated
           no-caps
-          color="primary"
+          color="secondary"
+          text-color="primary"
           label="Confirmar local"
           :disable="!mapa"
           @click="confirmar"
@@ -99,6 +100,7 @@ import {
   type Coordenadas,
 } from "src/@modules/servicos/localizacao";
 import { useMarcaStore } from "src/stores/marca";
+import { COR_MARINHO } from "src/@modules/servicos/marca";
 
 const $q = useQuasar();
 const marca = useMarcaStore();
@@ -207,7 +209,7 @@ function montarLeaflet(area: HTMLElement, p: Coordenadas | null): MapaMontado {
         radius: 8,
         color: "#ffffff",
         weight: 3,
-        fillColor: "#1976d2",
+        fillColor: COR_MARINHO,
         fillOpacity: 1,
       })
         .bindTooltip("Você está aqui")
@@ -265,7 +267,7 @@ async function montarGoogle(
         icon: {
           path: SymbolPath.CIRCLE,
           scale: 8,
-          fillColor: "#1976d2",
+          fillColor: COR_MARINHO,
           fillOpacity: 1,
           strokeColor: "#ffffff",
           strokeWeight: 3,
