@@ -8,7 +8,7 @@
       color="primary"
       class="campo"
       input-class="text-body1"
-      placeholder="Em que podemos te ajusar ?"
+      placeholder="Buscar serviços"
       aria-label="Buscar serviço"
       autocomplete="off"
       enterkeyhint="search"
@@ -42,9 +42,9 @@
           </q-item>
         </q-list>
       </q-card>
-      <div v-else class="text-grey-7 q-pa-md">
+      <q-card v-else flat bordered class="resultados text-grey-8 q-mt-sm q-pa-md">
         Nenhum serviço encontrado para "{{ termo?.trim() }}".
-      </div>
+      </q-card>
     </template>
   </div>
 </template>
@@ -81,10 +81,10 @@ watch(buscando, (ativo) => emit("buscando", ativo));
   border-radius: 14px;
 }
 .campo :deep(.q-field__control:before) {
-  border-color: var(--q-primary);
-  border-width: 2px;
+  border-color: var(--borda);
 }
 .resultados {
+  color: var(--q-primary); /* no topo marinho o texto herdado é branco */
   border-radius: 12px;
   max-height: 60vh;
   overflow-y: auto;

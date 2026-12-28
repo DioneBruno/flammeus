@@ -31,7 +31,8 @@
         <q-btn
           unelevated
           no-caps
-          color="positive"
+          color="secondary"
+          text-color="primary"
           icon="handshake"
           label="Contratar este prestador"
           class="full-width"
@@ -153,7 +154,8 @@
           />
           <q-btn
             round
-            color="primary"
+            color="secondary"
+            text-color="primary"
             icon="send"
             aria-label="Enviar"
             :disable="!texto.trim()"
@@ -444,7 +446,7 @@ onUnmounted(pararPolling);
   position: sticky;
   top: 0;
   z-index: 2;
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--borda);
 }
 .barra {
   padding: 4px 8px;
@@ -453,7 +455,7 @@ onUnmounted(pararPolling);
   position: sticky;
   bottom: 0;
   z-index: 2;
-  border-top: 1px solid #e0e0e0;
+  border-top: 1px solid var(--borda);
 }
 .balao {
   max-width: 82%;
@@ -462,10 +464,10 @@ onUnmounted(pararPolling);
   margin: 0 12px;
 }
 .balao-minha {
-  background: #dcf1e0;
+  background: color-mix(in srgb, var(--q-secondary) 40%, white);
 }
 .balao-outro {
   background: #fff;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--borda);
 }
 </style>

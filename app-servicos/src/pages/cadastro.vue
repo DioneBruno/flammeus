@@ -65,7 +65,8 @@
 
       <q-btn
         type="submit"
-        color="primary"
+        color="secondary"
+        text-color="primary"
         label="Cadastrar"
         class="botao-grande"
         no-caps

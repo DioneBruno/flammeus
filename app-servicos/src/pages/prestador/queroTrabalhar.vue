@@ -66,7 +66,7 @@
         <q-linear-progress v-if="enviandoPortfolio" indeterminate color="primary" />
       </template>
 
-      <q-btn type="submit" color="primary" unelevated no-caps :label="sessao.prestador ? 'Salvar' : 'Enviar para análise'" class="botao-grande" :loading="salvando" />
+      <q-btn type="submit" color="secondary" text-color="primary" unelevated no-caps :label="sessao.prestador ? 'Salvar' : 'Enviar para análise'" class="botao-grande" :loading="salvando" />
     </q-form>
 
   </q-page>

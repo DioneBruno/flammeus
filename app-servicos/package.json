@@ -1,8 +1,8 @@
 {
   "name": "app-servicos",
   "version": "0.0.1",
-  "description": "App PWA de cliente e prestador do módulo Serviços",
-  "productName": "Serviços",
+  "description": "Todo dia tem quem faça. Encontre e ofereça serviços.",
+  "productName": "7por7",
   "author": "Dione Bruno <dionebruno88@gmail.com>",
   "type": "module",
   "private": true,
@@ -15,6 +15,7 @@
     "postinstall": "quasar prepare"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
     "@quasar/extras": "^1.16.4",
     "axios": "^1.16.1",
     "leaflet": "^1.9.4",

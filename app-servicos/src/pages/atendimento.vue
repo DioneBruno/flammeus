@@ -4,7 +4,7 @@
       <div class="barra row items-center no-wrap">
         <q-btn flat round icon="arrow_back" aria-label="Voltar" :to="{ name: 'conversas' }" />
         <div class="col q-ml-sm" style="min-width: 0">
-          <div class="text-subtitle1 text-weight-medium ellipsis">{{ marca.nomeApp }}</div>
+          <div class="text-subtitle1 text-weight-medium ellipsis">{{ NOME_APP }}</div>
           <div v-if="resumo" class="text-caption text-grey-7 ellipsis">{{ resumo.pedido.titulo }}</div>
         </div>
         <q-btn
@@ -52,7 +52,7 @@
           maxlength="2000"
           @keydown.enter.exact.prevent="enviar"
         />
-        <q-btn round color="primary" icon="send" aria-label="Enviar" :disable="!texto.trim()" :loading="enviando" @click="enviar" />
+        <q-btn round color="secondary" text-color="primary" icon="send" aria-label="Enviar" :disable="!texto.trim()" :loading="enviando" @click="enviar" />
       </div>
     </div>
   </q-page>
@@ -65,10 +65,9 @@ import type { AtendimentoResumo, MensagemAtendimento } from "src/@modules/servic
 import { aoVivo } from "src/@modules/servicos/aoVivo";
 import { formatarDataHora } from "src/@modules/servicos/formatar";
 import { socketConectado } from "src/boot/socket";
-import { useMarcaStore } from "src/stores/marca";
+import { NOME_APP } from "src/@modules/servicos/marca";
 
 const props = defineProps<{ uuid: string }>();
-const marca = useMarcaStore();
 
 const resumo = ref<AtendimentoResumo | null>(null);
 const mensagens = ref<MensagemAtendimento[]>([]);
@@ -182,7 +181,7 @@ onUnmounted(pararPolling);
   position: sticky;
   top: 0;
   z-index: 2;
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--borda);
 }
 .barra {
   padding: 4px 8px;
@@ -191,7 +190,7 @@ onUnmounted(pararPolling);
   position: sticky;
   bottom: 0;
   z-index: 2;
-  border-top: 1px solid #e0e0e0;
+  border-top: 1px solid var(--borda);
 }
 .balao {
   max-width: 82%;
@@ -200,10 +199,10 @@ onUnmounted(pararPolling);
   margin: 0 12px;
 }
 .balao-minha {
-  background: #dcf1e0;
+  background: color-mix(in srgb, var(--q-secondary) 40%, white);
 }
 .balao-outro {
   background: #fff;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--borda);
 }
 </style>

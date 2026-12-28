@@ -6,9 +6,9 @@ export default defineConfig((/* ctx */) => {
   return {
     boot: ["axios", "marca", "socket"],
 
-    css: ["app.scss"],
+    css: ["~@fontsource-variable/manrope/index.css", "app.scss"],
 
-    extras: ["material-icons", "roboto-font"],
+    extras: ["material-icons"],
 
     build: {
       target: {
@@ -64,8 +64,7 @@ export default defineConfig((/* ctx */) => {
 
     pwa: {
       workboxMode: "GenerateSW",
-      // O manifest vem do backend por empresa e é injetado pelo boot `marca`;
-      // por isso o <link rel="manifest"> estático não é gerado.
+      // As tags (manifest, ícones, cor) estão escritas no index.html.
       injectPwaMetaTags: false,
       extendGenerateSWOptions(cfg) {
         // env-config.js é gerado pelo entrypoint do container: nunca vai no precache.

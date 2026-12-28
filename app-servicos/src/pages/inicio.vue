@@ -1,140 +1,152 @@
 <template>
   <pedidos-para-mim v-if="sessao.modo === 'prestador'" />
-  <q-page v-else class="pagina">
-    <div class="text-h6 q-mb-md">Olá, {{ primeiroNome }}!</div>
+  <q-page v-else>
+    <topo-marca
+      titulo="Do que você precisa?"
+      :saudacao="`Olá, ${primeiroNome}!`"
+    >
+      <busca-servicos
+        v-if="catalogo.categorias.length"
+        :arvore="catalogo.categorias"
+        class="busca-topo q-mt-md"
+        @escolher="pedirServico"
+        @buscando="buscando = $event"
+      />
+    </topo-marca>
 
-    <div v-if="categorias.length" class="categorias q-mb-lg">
-      <router-link
-        v-for="c in categorias"
-        :key="c.uuid"
-        :to="{ name: 'pedido-novo', query: { categoria: c.uuid } }"
-        class="categoria"
-      >
-        <div class="categoria-imagem">
-          <q-img
-            v-if="c.imagemUrl"
-            :src="c.imagemUrl"
-            :alt="c.nome"
-            :ratio="1"
-            fit="cover"
-          />
-          <q-icon
-            v-else
-            :name="c.icone || 'build'"
-            size="36px"
-            color="primary"
-          />
-        </div>
-        <div class="categoria-nome text-caption" style="margin-top: 5px">
-          {{ c.nome }}
-        </div>
-      </router-link>
-    </div>
-
-    <busca-servicos
-      v-if="catalogo.categorias.length"
-      :arvore="catalogo.categorias"
-      class="q-mb-lg"
-      @escolher="pedirServico"
-      @buscando="buscando = $event"
-    />
-
-    <section v-for="g in buscando ? [] : gruposInicio" :key="g.uuid" class="grupo q-mb-lg">
-      <div class="row items-center no-wrap q-mb-sm">
-        <q-avatar v-if="g.imagemUrl" size="28px" rounded class="q-mr-sm">
-          <img :src="g.imagemUrl" :alt="g.nome" />
-        </q-avatar>
-        <q-icon
-          v-else
-          :name="g.icone || 'grid_view'"
-          size="22px"
-          color="primary"
-          class="q-mr-sm"
-        />
-        <div class="text-subtitle1 text-weight-bold col ellipsis">
-          {{ g.nome }}
-        </div>
-      </div>
-      <div class="servicos">
+    <div class="pagina">
+      <div v-if="categorias.length" class="categorias q-mb-lg">
         <router-link
-          v-for="s in g.servicos"
-          :key="s.uuid"
-          :to="{ name: 'pedido-novo', query: { servico: s.uuid } }"
-          class="servico"
-          :aria-label="`Pedir ${s.nome}`"
+          v-for="c in categorias"
+          :key="c.uuid"
+          :to="{ name: 'pedido-novo', query: { categoria: c.uuid } }"
+          class="categoria"
         >
-          <div class="servico-imagem">
+          <div class="categoria-imagem">
             <q-img
-              v-if="s.imagemUrl"
-              :src="s.imagemUrl"
-              :alt="s.nome"
+              v-if="c.imagemUrl"
+              :src="c.imagemUrl"
+              :alt="c.nome"
+              :ratio="1"
               fit="cover"
             />
-            <q-icon v-else :name="s.icone" size="34px" color="primary" />
+            <q-icon
+              v-else
+              :name="c.icone || 'build'"
+              size="36px"
+              color="primary"
+            />
           </div>
           <div class="categoria-nome text-caption" style="margin-top: 5px">
-            {{ s.nome }}
+            {{ c.nome }}
           </div>
         </router-link>
       </div>
-    </section>
 
-    <q-btn
-      color="primary"
-      unelevated
-      no-caps
-      icon="add_circle"
-      label="Pedir um serviço"
-      class="full-width botao-grande text-h6 q-mb-lg"
-      style="min-height: 72px"
-      :to="{ name: 'pedido-novo' }"
-    />
-
-    <div class="row items-center q-mb-sm">
-      <div class="text-subtitle1 col">Pedidos abertos</div>
-      <q-btn
-        flat
-        no-caps
-        color="primary"
-        label="Ver todos"
-        :to="{ name: 'pedidos' }"
-      />
-    </div>
-
-    <div v-if="carregando" class="text-center q-pa-md">
-      <q-spinner color="primary" size="28px" />
-    </div>
-    <div v-else-if="!abertos.length" class="text-grey-7">
-      Nenhum pedido aberto no momento.
-    </div>
-    <q-list v-else separator bordered class="bg-white rounded-borders">
-      <q-item
-        v-for="p in abertos"
-        :key="p.uuid"
-        clickable
-        :to="{ name: 'pedido', params: { uuid: p.uuid } }"
+      <section
+        v-for="g in buscando ? [] : gruposInicio"
+        :key="g.uuid"
+        class="grupo q-mb-lg"
       >
-        <q-item-section>
-          <q-item-label class="text-weight-medium">{{ p.titulo }}</q-item-label>
-          <q-item-label caption>
-            {{
-              p.conversasQtd
-                ? `${p.conversasQtd} ${p.conversasQtd === 1 ? "interessado" : "interessados"}`
-                : "Aguardando interessados"
-            }}
-          </q-item-label>
-        </q-item-section>
-        <q-item-section side>
-          <q-badge
-            v-if="p.naoLidas"
-            color="negative"
-            rounded
-            :label="p.naoLidas"
+        <div class="row items-center no-wrap q-mb-sm">
+          <q-avatar v-if="g.imagemUrl" size="28px" rounded class="q-mr-sm">
+            <img :src="g.imagemUrl" :alt="g.nome" />
+          </q-avatar>
+          <q-icon
+            v-else
+            :name="g.icone || 'grid_view'"
+            size="22px"
+            color="primary"
+            class="q-mr-sm"
           />
-          <q-icon v-else name="chevron_right" />
-        </q-item-section>
-      </q-item>
-    </q-list>
+          <div class="text-subtitle1 text-weight-bold col ellipsis">
+            {{ g.nome }}
+          </div>
+        </div>
+        <div class="servicos">
+          <router-link
+            v-for="s in g.servicos"
+            :key="s.uuid"
+            :to="{ name: 'pedido-novo', query: { servico: s.uuid } }"
+            class="servico"
+            :aria-label="`Pedir ${s.nome}`"
+          >
+            <div class="servico-imagem">
+              <q-img
+                v-if="s.imagemUrl"
+                :src="s.imagemUrl"
+                :alt="s.nome"
+                fit="cover"
+              />
+              <q-icon v-else :name="s.icone" size="34px" color="primary" />
+            </div>
+            <div class="categoria-nome text-caption" style="margin-top: 5px">
+              {{ s.nome }}
+            </div>
+          </router-link>
+        </div>
+      </section>
+
+      <q-btn
+        color="secondary"
+        text-color="primary"
+        unelevated
+        no-caps
+        icon="add_circle"
+        label="Pedir um serviço"
+        class="full-width botao-grande text-h6 q-mb-lg"
+        style="min-height: 72px"
+        :to="{ name: 'pedido-novo' }"
+      />
+
+      <div class="row items-center q-mb-sm">
+        <div class="text-subtitle1 col">Pedidos abertos</div>
+        <q-btn
+          flat
+          no-caps
+          color="primary"
+          label="Ver todos"
+          :to="{ name: 'pedidos' }"
+        />
+      </div>
+
+      <div v-if="carregando" class="text-center q-pa-md">
+        <q-spinner color="primary" size="28px" />
+      </div>
+      <div v-else-if="!abertos.length" class="text-grey-7">
+        Nenhum pedido aberto no momento.
+      </div>
+      <q-list v-else separator bordered class="bg-white rounded-borders">
+        <q-item
+          v-for="p in abertos"
+          :key="p.uuid"
+          clickable
+          :to="{ name: 'pedido', params: { uuid: p.uuid } }"
+        >
+          <q-item-section>
+            <q-item-label class="text-weight-medium">{{
+              p.titulo
+            }}</q-item-label>
+            <q-item-label caption>
+              {{
+                p.conversasQtd
+                  ? `${p.conversasQtd} ${p.conversasQtd === 1 ? "interessado" : "interessados"}`
+                  : "Aguardando interessados"
+              }}
+            </q-item-label>
+          </q-item-section>
+          <q-item-section side>
+            <q-badge
+              v-if="p.naoLidas"
+              color="negative"
+              rounded
+              :label="p.naoLidas"
+            />
+            <q-icon v-else name="chevron_right" />
+          </q-item-section>
+        </q-item>
+      </q-list>
+    </div>
   </q-page>
 </template>
 
@@ -143,6 +155,7 @@ import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import PedidosParaMim from "pages/prestador/pedidosParaMim.vue";
 import BuscaServicos from "components/BuscaServicos.vue";
+import TopoMarca from "components/TopoMarca.vue";
 import { pedidoHttp } from "src/@modules/servicos/pedido.http";
 import type { PedidoResumo } from "src/@modules/servicos/pedido.http";
 import { aoVivo } from "src/@modules/servicos/aoVivo";

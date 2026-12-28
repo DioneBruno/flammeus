@@ -283,7 +283,8 @@
 
         <q-stepper-navigation class="row q-gutter-x-sm">
           <q-btn
-            color="primary"
+            color="secondary"
+            text-color="primary"
             unelevated
             no-caps
             label="Continuar"
@@ -386,7 +387,7 @@
                 :class="
                   distancia !== null
                     ? 'text-primary text-weight-bold'
-                    : 'text-grey-6'
+                    : 'text-grey-7'
                 "
               >
                 <q-icon name="south" class="q-mr-xs" />{{
@@ -585,7 +586,8 @@
 
           <q-btn
             type="submit"
-            color="primary"
+            color="secondary"
+            text-color="primary"
             unelevated
             no-caps
             label="Continuar"
@@ -627,7 +629,8 @@
 
           <q-btn
             type="submit"
-            color="primary"
+            color="secondary"
+            text-color="primary"
             unelevated
             no-caps
             label="Enviar pedido"
@@ -796,7 +799,7 @@ const CHIP_ESTADO: Record<
     label: "Falta marcar",
     icon: "priority_high",
     color: "orange-2",
-    textColor: "orange-10",
+    textColor: "primary",
   },
   buscando: {
     label: "Conferindo",
@@ -1331,7 +1334,6 @@ async function enviar() {
 }
 /* Liga A e B: linha tracejada alinhada ao centro dos avatares (16px de padding + metade de 40px). */
 .conector {
-  margin: -8px 0;
   min-height: 40px;
 }
 .conector-linha {

@@ -2,18 +2,18 @@
   <q-layout view="hHh lpR fFf">
     <q-header
       v-if="sessao.podeAlternar && !$route.meta.semAbas"
-      class="bg-white text-grey-8"
-      bordered
+      class="bg-primary text-white"
     >
       <div class="row justify-center q-pa-xs">
         <q-btn-toggle
+          class="modo"
           :model-value="sessao.modo"
           no-caps
           unelevated
-          dense
-          toggle-color="primary"
-          color="white"
-          text-color="primary"
+          toggle-color="secondary"
+          toggle-text-color="primary"
+          color="primary"
+          text-color="white"
           :options="[
             { label: 'Sou cliente', value: 'cliente' },
             { label: 'Sou prestador', value: 'prestador' },
@@ -27,14 +27,15 @@
       <router-view />
     </q-page-container>
 
-    <q-footer v-if="!$route.meta.semAbas" class="bg-white text-grey-8">
+    <q-footer v-if="!$route.meta.semAbas" class="rodape bg-white">
       <q-tabs
         no-caps
         dense
         align="justify"
         active-color="primary"
-        indicator-color="primary"
-        class="text-grey-7"
+        active-bg-color="secondary"
+        indicator-color="transparent"
+        class="abas"
       >
         <q-route-tab
           v-for="aba in abas"
@@ -82,3 +83,26 @@ function trocarModo(modo: Modo) {
   void router.push({ name: "inicio" });
 }
 </script>
+
+<style scoped>
+.modo {
+  border: 1px solid var(--suave);
+  overflow: hidden;
+}
+.rodape {
+  border-top: 1px solid var(--borda);
+}
+.abas {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 6px 8px;
+  color: var(--suave);
+}
+.abas :deep(.q-tab) {
+  min-height: 52px;
+  border-radius: 12px;
+}
+.abas :deep(.q-tab__label) {
+  font-weight: 600;
+}
+</style>

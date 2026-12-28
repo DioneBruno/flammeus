@@ -5,7 +5,7 @@
       class="column q-gutter-y-md"
       @submit.prevent="porCelular ? pedirCodigo() : entrarComSenha()"
     >
-      <q-banner v-if="vindoDoPedido" rounded class="bg-blue-1 text-grey-9">
+      <q-banner v-if="vindoDoPedido" rounded class="bg-grey-2 text-primary">
         <template #avatar><q-icon name="info" color="primary" /></template>
         Para fazer seu pedido, entre ou crie seu cadastro. É rápido.
       </q-banner>
@@ -35,7 +35,7 @@
             <q-icon :name="verSenha ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="verSenha = !verSenha" />
           </template>
         </q-input>
-        <q-btn type="submit" color="primary" label="Entrar" class="botao-grande" no-caps unelevated :loading="enviando" />
+        <q-btn type="submit" color="secondary" text-color="primary" label="Entrar" class="botao-grande" no-caps unelevated :loading="enviando" />
         <q-btn flat no-caps color="primary" icon="sms" label="Entrar com código por SMS" @click="porCelular = true" />
       </template>
       <template v-else>
@@ -58,7 +58,8 @@
       />
       <q-btn
         type="submit"
-        color="primary"
+        color="secondary"
+        text-color="primary"
         label="Receber código"
         class="botao-grande"
         no-caps

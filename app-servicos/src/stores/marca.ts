@@ -1,67 +1,28 @@
 import { defineStore } from "pinia";
-import { setCssVar } from "quasar";
 import { servicosHttp } from "src/@modules/http/servicos.http";
 import type { Limites } from "src/@modules/http/servicos.http";
-import { urlApi } from "src/@modules/http/urlApi";
 
-const NOME_PADRAO = "Serviços";
-/** Usado quando a empresa não enviou um ícone pelo painel. */
-const ICONE_PADRAO = "/icons/icon-192x192.png";
-/** O boot espera a marca para montar o app: sem resposta em 5 s segue com o padrão. */
+/** O boot espera a configuração para montar o app: sem resposta em 5 s segue sem ela. */
 const ESPERA_LAYOUT_MS = 5000;
 
-function definirMeta(nome: string, conteudo: string) {
-  let meta = document.querySelector<HTMLMetaElement>(`meta[name="${nome}"]`);
-  if (!meta) {
-    meta = document.createElement("meta");
-    meta.name = nome;
-    document.head.appendChild(meta);
-  }
-  meta.content = conteudo;
-}
-
-function injetarManifest() {
-  let link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-  if (!link) {
-    link = document.createElement("link");
-    link.rel = "manifest";
-    document.head.appendChild(link);
-  }
-  link.href = `${urlApi()}/servicos/publico/manifest.webmanifest`;
-}
-
+/** Configuração que vem do servidor. Nome, cor e ícone são fixos (`@modules/servicos/marca.ts`). */
 export const useMarcaStore = defineStore("marca", {
   state: () => ({
-    nomeApp: NOME_PADRAO,
-    corPrimaria: null as string | null,
-    iconeUrl: null as string | null,
     limites: null as Limites | null,
     googleClientId: null as string | null,
     googleMapsKey: null as string | null,
   }),
 
-  getters: {
-    /** Ícone para exibir nas telas: o da empresa ou o padrão. */
-    icone: (state) => state.iconeUrl || ICONE_PADRAO,
-  },
-
   actions: {
-    /** Busca a marca da empresa (pelo domínio) e aplica no documento; falhando, mantém o padrão. */
     async carregar() {
       try {
         const layout = await servicosHttp.layout(ESPERA_LAYOUT_MS);
-        this.nomeApp = layout.nomeApp || NOME_PADRAO;
-        this.corPrimaria = layout.corPrimaria || null;
-        this.iconeUrl = layout.iconeUrl ?? null;
         this.limites = layout.limites ?? null;
         this.googleClientId = layout.googleClientId || null;
         this.googleMapsKey = layout.googleMapsKey || null;
       } catch {
-        this.nomeApp = NOME_PADRAO;
-        this.corPrimaria = null;
-        this.iconeUrl = null;
+        // sem configuração o app abre assim mesmo: sem Google e com os limites pedidos depois
       }
-      this.aplicar();
     },
 
     /** Os limites de mídia só existem se o layout carregou; tenta de novo quando uma tela precisa deles. */
@@ -73,15 +34,6 @@ export const useMarcaStore = defineStore("marca", {
         this.limites = null;
       }
       return this.limites;
-    },
-
-    aplicar() {
-      document.title = this.nomeApp;
-      if (this.corPrimaria) {
-        setCssVar("primary", this.corPrimaria);
-        definirMeta("theme-color", this.corPrimaria);
-      }
-      injetarManifest();
     },
   },
 });
