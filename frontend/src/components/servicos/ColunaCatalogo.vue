@@ -154,6 +154,7 @@
                     hint="Outras palavras que o cliente usaria. Separe por vírgula e tecle Enter."
                     @new-value="incluirFlag"
                     @input-value="(v: string) => (flagDigitada = v)"
+                    @blur="incluirDigitada"
                   />
                   <div class="row justify-end q-mt-md">
                     <q-btn flat dense no-caps color="primary" icon="check" label="Salvar" @click="salvarTextos(i)" />
@@ -373,6 +374,11 @@ export default defineComponent({
       feito();
     }
 
+    /** Ao sair do campo (inclusive para clicar em Salvar), o Quasar apaga o texto digitado: antes disso ele vira flag. */
+    function incluirDigitada() {
+      if (flagDigitada.value.trim()) flags.value = comFlags(flags.value, flagDigitada.value);
+    }
+
     function salvarTextos(i: NoCatalogo) {
       const s = i as ServicoNo;
       const novaDescricao = descricao.value?.trim() || null;
@@ -419,6 +425,7 @@ export default defineComponent({
       temTextos,
       abrirTextos,
       incluirFlag,
+      incluirDigitada,
       salvarTextos,
       navegavel,
       opcoes,
