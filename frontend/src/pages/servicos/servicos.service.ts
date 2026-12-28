@@ -126,6 +126,13 @@ export function normalizarBusca(texto: string) {
     .trim();
 }
 
+/** Sucesso do painel traz `success: true`; o envio de imagem devolve só o `uuid`. */
+function respostaOk(corpo: unknown) {
+  if (typeof corpo !== "object" || corpo === null) return false;
+  const { success, uuid } = corpo as { success?: unknown; uuid?: unknown };
+  return success === true || (success === undefined && typeof uuid === "string");
+}
+
 export class ServicosService {
   private $painelHttp = inject("servicoPainelHttp") as PainelHttp;
   private $categoriaHttp = inject("servicoCategoriaHttp") as CategoriaHttp;
@@ -139,12 +146,20 @@ export class ServicosService {
   private $q = useQuasar();
   private $confirmacao = new MessageConfirmationService();
 
-  // Erros de requisição já são notificados pelo interceptor do axios: aqui só devolvemos null/false.
+  // Erro da API com `message` é notificado e lançado pelo interceptor do axios: aqui só devolvemos null/false.
 
+  /**
+   * `fn` devolve o corpo inteiro da resposta (não só o `data`), para dar para conferir se deu certo:
+   * erro sem `message` (502 do proxy, por exemplo) volta resolvido (validateStatus) e sem aviso do interceptor.
+   */
   private async executar<T>(fn: () => Promise<T>, sucesso?: string): Promise<T | null> {
     try {
       this.$q.loading.show();
       const r = await fn();
+      if (!respostaOk(r)) {
+        this.$q.notify({ type: "negative", message: "Não foi possível concluir. Tente novamente." });
+        return null;
+      }
       if (sucesso) this.$q.notify({ type: "positive", message: sucesso });
       return r;
     } catch {
@@ -152,6 +167,11 @@ export class ServicosService {
     } finally {
       this.$q.loading.hide();
     }
+  }
+
+  /** Como `executar`, devolvendo só o `data` da resposta. */
+  private async executarDados<T>(fn: () => Promise<{ data: T }>, sucesso?: string): Promise<T | null> {
+    return (await this.executar(fn, sucesso))?.data ?? null;
   }
 
   private async listar<T>(fn: () => Promise<{ data: T[]; meta?: { total: number } }>) {
@@ -165,13 +185,12 @@ export class ServicosService {
 
   // Painel
   async buscarPainel() {
-    // Erro do backend volta resolvido (validateStatus) e sem `data`.
-    return (await this.executar(async () => (await this.$painelHttp.buscar()).data)) ?? null;
+    return this.executarDados(() => this.$painelHttp.buscar());
   }
 
   // Categorias
   async listarCategorias() {
-    return this.executar(async () => (await this.$categoriaHttp.listar()).data);
+    return this.executarDados(() => this.$categoriaHttp.listar());
   }
 
   async salvarCategoria(uuid: string | null, input: CategoriaInput) {
@@ -184,19 +203,12 @@ export class ServicosService {
 
   /** Sobe a imagem direto no storage (URL assinada) e confirma; devolve o uuid para salvar na categoria. */
   async enviarImagemCategoria(arquivo: File): Promise<string | null> {
-    return this.executar(async () => {
-      const { uuid } = await this.$categoriaHttp.enviarImagem(arquivo);
-      // Erro da API volta resolvido (validateStatus) e já foi avisado pelo interceptor.
-      return uuid ?? null;
-    });
+    return (await this.executar(() => this.$categoriaHttp.enviarImagem(arquivo)))?.uuid ?? null;
   }
 
   /** Envia a imagem do grupo ou do serviço; devolve o uuid para salvar no item. */
   async enviarImagemItem(tipo: "grupo" | "servico", arquivo: File): Promise<string | null> {
-    return this.executar(async () => {
-      const { uuid } = await this.$categoriaHttp.enviarImagemItem(tipo, arquivo);
-      return uuid ?? null;
-    });
+    return (await this.executar(() => this.$categoriaHttp.enviarImagemItem(tipo, arquivo)))?.uuid ?? null;
   }
 
   async excluirCategoria(uuid: string) {
@@ -247,7 +259,6 @@ export class ServicosService {
     );
     if (!confirmou) return false;
     const r = await this.executar(() => this.$categoriaHttp.cadastrarCatalogoBase());
-    // Com validateStatus aberto, um erro do backend chega aqui sem `data`.
     if (!r?.data) return false;
     this.$q.notify({ type: "positive", message: mensagemCatalogo(r.data), timeout: 6000 });
     return true;
@@ -255,7 +266,7 @@ export class ServicosService {
 
   // Planos
   async listarPlanos() {
-    return this.executar(async () => (await this.$planoHttp.listar()).data);
+    return this.executarDados(() => this.$planoHttp.listar());
   }
 
   async salvarPlano(uuid: string | null, input: PlanoInput) {
@@ -274,7 +285,7 @@ export class ServicosService {
 
   // Cidades atendidas e perímetros
   async listarCidades() {
-    return this.executar(async () => (await this.$cidadeHttp.listar()).data);
+    return this.executarDados(() => this.$cidadeHttp.listar());
   }
 
   async salvarCidade(uuid: string | null, input: CidadeAtendidaInput) {
@@ -305,7 +316,7 @@ export class ServicosService {
   }
 
   async buscarPrestador(uuid: string) {
-    return this.executar(async () => (await this.$prestadorHttp.buscar(uuid)).data);
+    return this.executarDados(() => this.$prestadorHttp.buscar(uuid));
   }
 
   async aprovarPrestador(uuid: string, planoUuid: string) {
@@ -349,7 +360,7 @@ export class ServicosService {
   }
 
   async buscarPedido(uuid: string) {
-    return this.executar(async () => (await this.$pedidoHttp.buscar(uuid)).data);
+    return this.executarDados(() => this.$pedidoHttp.buscar(uuid));
   }
 
   // Conversas e vínculo no pedido. Sem o "carregando" de tela cheia: o chat se atualiza sozinho.
@@ -405,7 +416,7 @@ export class ServicosService {
   }
 
   async buscarOcorrencia(uuid: string) {
-    return this.executar(async () => (await this.$ocorrenciaHttp.buscar(uuid)).data);
+    return this.executarDados(() => this.$ocorrenciaHttp.buscar(uuid));
   }
 
   async resolverOcorrencia(uuid: string, observacao: string) {
@@ -427,19 +438,15 @@ export class ServicosService {
 
   // Aparência
   async buscarAparencia() {
-    return this.executar(async () => (await this.$aparenciaHttp.buscar()).data);
+    return this.executarDados(() => this.$aparenciaHttp.buscar());
   }
 
   async salvarAparencia(input: AparenciaInput) {
-    return this.executar(async () => (await this.$aparenciaHttp.salvar(input)).data, "Aparência salva");
+    return this.executarDados(() => this.$aparenciaHttp.salvar(input), "Aparência salva");
   }
 
   /** solicitar -> PUT direto na URL presignada (sem Authorization) -> confirmar. Devolve o uuid do arquivo. */
   async enviarIcone(arquivo: File): Promise<string | null> {
-    return this.executar(async () => {
-      const { uuid } = await this.$aparenciaHttp.enviarIcone(arquivo);
-      // Erro da API volta resolvido (validateStatus) e já foi avisado pelo interceptor.
-      return uuid ?? null;
-    });
+    return (await this.executar(() => this.$aparenciaHttp.enviarIcone(arquivo)))?.uuid ?? null;
   }
 }
