@@ -11,7 +11,7 @@
         :hint="sessao.pessoa.telefone ? 'O celular não pode ser trocado por aqui' : 'Opcional: confirme um celular para receber avisos por SMS e entrar com código'"
       >
         <template v-if="!sessao.pessoa.telefone" #append>
-          <q-btn flat no-caps dense color="primary" label="Confirmar celular" @click="confirmarCelular" />
+          <q-btn flat no-caps dense color="primary" label="Confirmar celular" @click="abrirConfirmacao" />
         </template>
       </q-input>
       <q-input v-model="form.nome" outlined autocomplete="name" label="Nome" :rules="[(v: string) => !!v?.trim() || 'Informe o nome']" lazy-rules />
@@ -110,7 +110,7 @@ async function salvar() {
   }
 }
 
-async function confirmarCelular() {
+async function abrirConfirmacao() {
   if (await celular.value?.abrir()) Notify.create({ type: "positive", message: "Celular confirmado.", position: "bottom" });
 }
 
