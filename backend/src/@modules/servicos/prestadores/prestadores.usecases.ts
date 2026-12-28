@@ -4,7 +4,7 @@ import { AvisaPessoa } from "../avisos/avisarPessoa";
 import { cidadePorIbge } from "../cidades/cidades";
 import { PessoaServico, PessoasRepository } from "../pessoas/pessoas.repository";
 import { LIMITE_SERVICOS_PRESTADOR, LIMITES_MIDIA, PrestadorStatus } from "../shared/servicos.tipos";
-import { MSG_SERVICO_INVALIDO, PrestadoresRepository } from "./prestadores.repository";
+import { CadastroPrestadorDados, CidadeDoPrestador, MSG_SERVICO_INVALIDO, PrestadoresRepository } from "./prestadores.repository";
 import { StorageInterface } from "src/@modules/shared/connections/connectionStorage.interface";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,6 +27,43 @@ const MAX_SERVICOS_PERFIL = LIMITE_SERVICOS_PRESTADOR;
 const MSG_SEM_SERVICO = "Escolha ao menos um serviço";
 const MSG_MAX_SERVICOS_PERFIL = `Escolha no máximo ${MAX_SERVICOS_PERFIL} serviços`;
 
+/** Dados do cadastro, com as mesmas regras no app (o próprio prestador) e no painel (a equipe). */
+function validarCadastro(body: any): CadastroPrestadorDados {
+  if (body?.tipo !== "PF" && body?.tipo !== "PJ") throw new ApiError("Tipo inválido", 400);
+  const tipo = body.tipo as "PF" | "PJ";
+
+  const documento = texto(body.documento).replace(/\D/g, "");
+  if (!documento) throw new ApiError("Informe o documento", 400);
+  if (tipo === "PF" && !ApiValidate.validateCpf(documento)) throw new ApiError("CPF inválido", 400);
+  if (tipo === "PJ" && !ApiValidate.validateCnpj(documento)) throw new ApiError("CNPJ inválido", 400);
+
+  const nome = texto(body.nome);
+  if (!nome) throw new ApiError("Informe o nome", 400);
+  if (nome.length > 150) throw new ApiError("Nome muito longo", 400);
+  const nomeFantasia = texto(body.nomeFantasia) || null;
+  if (nomeFantasia && nomeFantasia.length > 150) throw new ApiError("Nome fantasia muito longo", 400);
+  const descricao = texto(body.descricao) || null;
+  if (descricao && descricao.length > 2000) throw new ApiError("Descrição muito longa", 400);
+  return { tipo, documento, nome, nomeFantasia, descricao };
+}
+
+/** A visibilidade dos serviços é conferida pelo repositório, na transação que grava, com os serviços travados. */
+function validarServicos(v: unknown): string[] {
+  if (!Array.isArray(v) || v.length === 0) throw new ApiError(MSG_SEM_SERVICO, 400);
+  if (v.length > MAX_SERVICOS_PERFIL) throw new ApiError(MSG_MAX_SERVICOS_PERFIL, 400);
+  return listaUuids(v, MSG_SERVICO_INVALIDO);
+}
+
+function validarCidades(v: unknown): CidadeDoPrestador[] {
+  if (!Array.isArray(v) || v.length === 0) throw new ApiError("Escolha ao menos uma cidade", 400);
+  if (v.length > MAX_ITENS_PERFIL) throw new ApiError(MSG_MAX_ITENS_PERFIL, 400);
+  return [...new Set(v.map(Number))].map((ibge) => {
+    const cidade = cidadePorIbge(ibge);
+    if (!cidade) throw new ApiError("Cidade inválida", 400);
+    return { ibge: cidade.ibge, nome: cidade.nome, uf: cidade.uf };
+  });
+}
+
 export class SalvarPerfilPrestadorUsecase {
   constructor(
     private readonly repository: PrestadoresRepository,
@@ -35,34 +72,9 @@ export class SalvarPerfilPrestadorUsecase {
   ) {}
 
   async execute(companyUuid: string, pessoa: PessoaServico, body: any) {
-    if (body?.tipo !== "PF" && body?.tipo !== "PJ") throw new ApiError("Tipo inválido", 400);
-    const tipo = body.tipo as "PF" | "PJ";
-
-    const documento = texto(body.documento).replace(/\D/g, "");
-    if (!documento) throw new ApiError("Informe o documento", 400);
-    if (tipo === "PF" && !ApiValidate.validateCpf(documento)) throw new ApiError("CPF inválido", 400);
-    if (tipo === "PJ" && !ApiValidate.validateCnpj(documento)) throw new ApiError("CNPJ inválido", 400);
-
-    const nome = texto(body.nome);
-    if (!nome) throw new ApiError("Informe o nome", 400);
-    if (nome.length > 150) throw new ApiError("Nome muito longo", 400);
-    const nomeFantasia = texto(body.nomeFantasia) || null;
-    if (nomeFantasia && nomeFantasia.length > 150) throw new ApiError("Nome fantasia muito longo", 400);
-    const descricao = texto(body.descricao) || null;
-    if (descricao && descricao.length > 2000) throw new ApiError("Descrição muito longa", 400);
-
-    if (!Array.isArray(body.servicosUuids) || body.servicosUuids.length === 0) throw new ApiError(MSG_SEM_SERVICO, 400);
-    if (body.servicosUuids.length > MAX_SERVICOS_PERFIL) throw new ApiError(MSG_MAX_SERVICOS_PERFIL, 400);
-    // A visibilidade dos serviços é conferida dentro da transação do salvarPerfil, com os serviços travados.
-    const servicosUuids = listaUuids(body.servicosUuids, MSG_SERVICO_INVALIDO);
-
-    if (!Array.isArray(body.cidadesIbge) || body.cidadesIbge.length === 0) throw new ApiError("Escolha ao menos uma cidade", 400);
-    if (body.cidadesIbge.length > MAX_ITENS_PERFIL) throw new ApiError(MSG_MAX_ITENS_PERFIL, 400);
-    const cidades = [...new Set(body.cidadesIbge.map(Number))].map((ibge) => {
-      const cidade = cidadePorIbge(ibge as number);
-      if (!cidade) throw new ApiError("Cidade inválida", 400);
-      return cidade;
-    });
+    const cadastro = validarCadastro(body);
+    const servicosUuids = validarServicos(body.servicosUuids);
+    const cidades = validarCidades(body.cidadesIbge);
 
     let fotoArquivoUuid: string | null | undefined;
     if (body.fotoArquivoUuid === null) fotoArquivoUuid = null;
@@ -83,13 +95,9 @@ export class SalvarPerfilPrestadorUsecase {
     }
 
     const { fotosRemovidas } = await this.repository.salvarPerfil(companyUuid, pessoa.uuid, {
-      tipo,
-      documento,
-      nome,
-      nomeFantasia,
-      descricao,
+      ...cadastro,
       servicosUuids,
-      cidades: cidades.map((c) => ({ ibge: c.ibge, nome: c.nome, uf: c.uf })),
+      cidades,
       fotoArquivoUuid,
       portfolioUuids,
     });
@@ -166,6 +174,23 @@ export class PainelPrestadoresUsecase {
     if (typeof planoUuid !== "string" || !planoUuid) throw new ApiError("Escolha o plano do prestador", 400);
     await this.planoValido(companyUuid, planoUuid);
     await this.repository.trocarPlano(companyUuid, uuid, planoUuid);
+  }
+
+  // Edição pela equipe: vale em qualquer status e não muda o status (no app, trocar documento ou nome volta para análise).
+
+  async alterarCadastro(companyUuid: string, uuid: string, body: unknown) {
+    const { pessoaUuid } = await this.carregar(companyUuid, uuid);
+    await this.repository.alterarCadastro(companyUuid, { uuid, pessoaUuid }, validarCadastro(body));
+  }
+
+  async alterarServicos(companyUuid: string, uuid: string, servicosUuids: unknown) {
+    await this.carregar(companyUuid, uuid);
+    await this.repository.alterarServicos(companyUuid, uuid, validarServicos(servicosUuids));
+  }
+
+  async alterarCidades(companyUuid: string, uuid: string, cidadesIbge: unknown) {
+    await this.carregar(companyUuid, uuid);
+    await this.repository.alterarCidades(companyUuid, uuid, validarCidades(cidadesIbge));
   }
 
   private async carregar(companyUuid: string, uuid: string) {

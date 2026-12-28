@@ -46,4 +46,22 @@ export class PainelPrestadoresController {
     await this.prestadores.alterarPlano(req.companyUuid, uuid, body?.planoUuid);
     return res.status(200).json({ success: true });
   }
+
+  @Patch(":uuid/cadastro")
+  async cadastro(@Req() req: any, @Param("uuid") uuid: string, @Body() body: any, @Res() res: Response) {
+    await this.prestadores.alterarCadastro(req.companyUuid, uuid, body);
+    return res.status(200).json({ success: true });
+  }
+
+  @Patch(":uuid/servicos")
+  async servicos(@Req() req: any, @Param("uuid") uuid: string, @Body() body: any, @Res() res: Response) {
+    await this.prestadores.alterarServicos(req.companyUuid, uuid, body?.servicosUuids);
+    return res.status(200).json({ success: true });
+  }
+
+  @Patch(":uuid/cidades")
+  async cidades(@Req() req: any, @Param("uuid") uuid: string, @Body() body: any, @Res() res: Response) {
+    await this.prestadores.alterarCidades(req.companyUuid, uuid, body?.cidadesIbge);
+    return res.status(200).json({ success: true });
+  }
 }

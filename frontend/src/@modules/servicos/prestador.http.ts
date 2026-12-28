@@ -62,6 +62,14 @@ export type ListarPrestadoresFiltro = {
   porPagina?: number;
 };
 
+export type CadastroPrestadorInput = {
+  tipo: "PF" | "PJ";
+  documento: string;
+  nome: string;
+  nomeFantasia: string;
+  descricao: string;
+};
+
 export class PrestadorHttp {
   constructor(readonly http: HttpClient) {}
 
@@ -93,6 +101,19 @@ export class PrestadorHttp {
 
   async alterarPlano(uuid: string, planoUuid: string) {
     return this.http.patch(`servicos/painel/prestadores/${uuid}/plano`, { planoUuid });
+  }
+
+  // Edição pela equipe: não muda o status do prestador.
+  async alterarCadastro(uuid: string, input: CadastroPrestadorInput): Promise<{ success?: boolean }> {
+    return this.http.patch(`servicos/painel/prestadores/${uuid}/cadastro`, input);
+  }
+
+  async alterarServicos(uuid: string, servicosUuids: string[]): Promise<{ success?: boolean }> {
+    return this.http.patch(`servicos/painel/prestadores/${uuid}/servicos`, { servicosUuids });
+  }
+
+  async alterarCidades(uuid: string, cidadesIbge: number[]): Promise<{ success?: boolean }> {
+    return this.http.patch(`servicos/painel/prestadores/${uuid}/cidades`, { cidadesIbge });
   }
 
   /** URL temporária de leitura de um arquivo (portfólio, foto). A rota é a do app, que aceita a equipe interna. */

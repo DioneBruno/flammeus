@@ -423,6 +423,83 @@ describe("prestadores", () => {
       expect(l.aprovado_em).not.toBeNull();
     });
 
+    describe("edição pela equipe", () => {
+      const cadastro = (extra: any = {}) => ({ tipo: "PF", documento: CPF1, nome: "João Eletricista", ...extra });
+
+      test("cadastro: grava os dados, mantém o aprovado como aprovado e não avisa", async () => {
+        const { p, uuid, servicoUuid } = await prestadorPendente();
+        await painel.aprovar(A, uuid, p.userUuid, await plano());
+        avisar.mockClear();
+        await painel.alterarCadastro(A, uuid, cadastro({ documento: "111.444.777-35", nome: " Novo Nome ", nomeFantasia: "Luz", descricao: "Texto" }));
+        const det = await painel.obter(A, uuid);
+        expect(det).toMatchObject({ status: "aprovado", descricao: "Texto" });
+        expect(det.pessoa).toMatchObject({ documento: CPF2, nome: "Novo Nome", nomeFantasia: "Luz", telefone: p.telefone });
+        expect(det.servicos.map((s: any) => s.uuid)).toEqual([servicoUuid]);
+        expect(det.cidades).toHaveLength(1);
+        expect(avisar).not.toHaveBeenCalled();
+      });
+
+      test("cadastro: recusado continua recusado, com o motivo", async () => {
+        const { uuid } = await prestadorPendente();
+        await painel.recusar(A, uuid, "Documento ilegível");
+        await painel.alterarCadastro(A, uuid, cadastro({ nome: "Outro" }));
+        expect(await status(uuid)).toEqual({ status: "recusado", motivo_status: "Documento ilegível" });
+      });
+
+      test("cadastro: valida os dados e não aceita documento de outra pessoa", async () => {
+        const { uuid } = await prestadorPendente();
+        await prestadorPendente(CPF2);
+        expect(await erro(() => painel.alterarCadastro(A, uuid, undefined))).toEqual({ status: 400, message: "Tipo inválido" });
+        expect(await erro(() => painel.alterarCadastro(A, uuid, cadastro({ documento: "12345678900" })))).toEqual({ status: 400, message: "CPF inválido" });
+        expect(await erro(() => painel.alterarCadastro(A, uuid, cadastro({ nome: " " })))).toEqual({ status: 400, message: "Informe o nome" });
+        expect(await erro(() => painel.alterarCadastro(A, uuid, cadastro({ documento: CPF2, descricao: "x" })))).toEqual({
+          status: 409,
+          message: "Já existe um cadastro com este documento",
+        });
+        expect(await painel.obter(A, uuid)).toMatchObject({ descricao: null, pessoa: { documento: CPF1 } });
+      });
+
+      test("serviços: troca a lista, preserva a marcação oculta e não mexe no resto", async () => {
+        const { uuid, servicoUuid } = await prestadorPendente();
+        const oculta = await criarArvore(A);
+        const novo = await servico();
+        await painel.alterarServicos(A, uuid, [servicoUuid, oculta.servicosUuids[0]]);
+        await dataSource.query(`UPDATE servico_grupos SET ativo = false WHERE uuid = $1`, [oculta.grupoUuid]);
+        await painel.alterarServicos(A, uuid, [novo]);
+        const det = await painel.obter(A, uuid);
+        expect(det.servicos.map((s: any) => s.uuid)).toEqual([novo]);
+        expect(det).toMatchObject({ status: "pendente", cidades: [{ ibge: IBGE }], pessoa: { nome: "João Eletricista" } });
+        await dataSource.query(`UPDATE servico_grupos SET ativo = true WHERE uuid = $1`, [oculta.grupoUuid]);
+        expect((await painel.obter(A, uuid)).servicos.map((s: any) => s.uuid).sort()).toEqual([novo, oculta.servicosUuids[0]].sort());
+      });
+
+      test("serviços: exige ao menos um e só aceita visível da empresa", async () => {
+        const { uuid, servicoUuid } = await prestadorPendente();
+        expect(await erro(() => painel.alterarServicos(A, uuid, []))).toEqual({ status: 400, message: "Escolha ao menos um serviço" });
+        expect(await erro(async () => painel.alterarServicos(A, uuid, [await servico(B)]))).toEqual({ status: 400, message: "Serviço inválido" });
+        expect((await painel.obter(A, uuid)).servicos.map((s: any) => s.uuid)).toEqual([servicoUuid]);
+      });
+
+      test("cidades: troca a lista, sem repetir, e valida", async () => {
+        const { uuid } = await prestadorPendente();
+        const RIO = 3304557;
+        await painel.alterarCidades(A, uuid, [IBGE, RIO, RIO]);
+        expect((await painel.obter(A, uuid)).cidades.map((c: any) => c.ibge).sort()).toEqual([RIO, IBGE]);
+        await painel.alterarCidades(A, uuid, [RIO]);
+        expect((await painel.obter(A, uuid)).cidades).toEqual([{ ibge: RIO, nome: "Rio de Janeiro", uf: "RJ" }]);
+        expect(await erro(() => painel.alterarCidades(A, uuid, []))).toEqual({ status: 400, message: "Escolha ao menos uma cidade" });
+        expect(await erro(() => painel.alterarCidades(A, uuid, [1]))).toEqual({ status: 400, message: "Cidade inválida" });
+      });
+
+      test("prestador de outra empresa → 404", async () => {
+        const { uuid, servicoUuid } = await prestadorPendente();
+        const nao = { status: 404, message: "Prestador não encontrado" };
+        expect(await erro(() => painel.alterarCadastro(B, uuid, cadastro()))).toEqual(nao);
+        expect(await erro(() => painel.alterarServicos(B, uuid, [servicoUuid]))).toEqual(nao);
+        expect(await erro(() => painel.alterarCidades(B, uuid, [IBGE]))).toEqual(nao);
+      });
+    });
+
     test("transições válidas e inválidas", async () => {
       const { p, uuid } = await prestadorPendente();
       const pl = await plano();

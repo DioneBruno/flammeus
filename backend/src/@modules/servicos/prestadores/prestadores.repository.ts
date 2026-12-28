@@ -24,15 +24,20 @@ export async function buscarServicosVisiveis(db: ConsultaSql, companyUuid: strin
   return linhas.map((linha) => ({ uuid: linha.uuid, nome: linha.nome }));
 }
 
-export type PerfilPrestadorDados = {
+export type CidadeDoPrestador = { ibge: number; nome: string; uf: string };
+
+export type CadastroPrestadorDados = {
   tipo: PessoaTipo;
   documento: string;
   nome: string;
   nomeFantasia: string | null;
   descricao: string | null;
+};
+
+export type PerfilPrestadorDados = CadastroPrestadorDados & {
   /** Só serviços visíveis; as marcações em serviços ocultos são preservadas. */
   servicosUuids: string[];
-  cidades: { ibge: number; nome: string; uf: string }[];
+  cidades: CidadeDoPrestador[];
   /** undefined = não mexe; null = remove a foto. */
   fotoArquivoUuid?: string | null;
   /** undefined = não mexe; lista = substitui o portfólio. */
@@ -122,23 +127,7 @@ export class PrestadoresRepository {
 
         await this.travarServicosVisiveis(m, companyUuid, dados.servicosUuids);
         await this.trocarServicosVisiveis(m, { companyUuid, prestadorUuid, servicosUuids: dados.servicosUuids });
-
-        // Cidades.
-        const ibges = dados.cidades.map((c) => String(c.ibge));
-        await m.query(
-          `UPDATE servico_prestador_cidades SET deleted_at = now(), updated_at = now()
-            WHERE company_uuid = $1 AND prestador_uuid = $2 AND deleted_at IS NULL AND cidade_ibge <> ALL($3::text[])`,
-          [companyUuid, prestadorUuid, ibges],
-        );
-        for (const c of dados.cidades) {
-          await m.query(
-            `INSERT INTO servico_prestador_cidades (uuid, company_uuid, prestador_uuid, cidade_ibge, cidade, uf)
-             SELECT $1::uuid, $2::uuid, $3::uuid, $4::varchar, $5::varchar, $6::varchar
-              WHERE NOT EXISTS (SELECT 1 FROM servico_prestador_cidades x
-                                 WHERE x.prestador_uuid = $3::uuid AND x.cidade_ibge = $4::varchar AND x.deleted_at IS NULL)`,
-            [randomUUID(), companyUuid, prestadorUuid, String(c.ibge), c.nome, c.uf],
-          );
-        }
+        await this.trocarCidades(m, { companyUuid, prestadorUuid, cidades: dados.cidades });
 
         // Portfólio enviado substitui o anterior.
         if (dados.portfolioUuids) {
@@ -206,6 +195,67 @@ export class PrestadoresRepository {
                            WHERE x.prestador_uuid = $2 AND x.servico_uuid = novo AND x.deleted_at IS NULL)`,
       [ids.companyUuid, ids.prestadorUuid, ids.servicosUuids],
     );
+  }
+
+  private async trocarCidades(
+    m: EntityManager,
+    ids: { companyUuid: string; prestadorUuid: string; cidades: CidadeDoPrestador[] },
+  ): Promise<void> {
+    await m.query(
+      `UPDATE servico_prestador_cidades SET deleted_at = now(), updated_at = now()
+        WHERE company_uuid = $1 AND prestador_uuid = $2 AND deleted_at IS NULL AND cidade_ibge <> ALL($3::text[])`,
+      [ids.companyUuid, ids.prestadorUuid, ids.cidades.map((c) => String(c.ibge))],
+    );
+    for (const c of ids.cidades) {
+      await m.query(
+        `INSERT INTO servico_prestador_cidades (uuid, company_uuid, prestador_uuid, cidade_ibge, cidade, uf)
+         SELECT $1::uuid, $2::uuid, $3::uuid, $4::varchar, $5::varchar, $6::varchar
+          WHERE NOT EXISTS (SELECT 1 FROM servico_prestador_cidades x
+                             WHERE x.prestador_uuid = $3::uuid AND x.cidade_ibge = $4::varchar AND x.deleted_at IS NULL)`,
+        [randomUUID(), ids.companyUuid, ids.prestadorUuid, String(c.ibge), c.nome, c.uf],
+      );
+    }
+  }
+
+  /** Edição do cadastro pela equipe: não mexe no status. */
+  async alterarCadastro(companyUuid: string, ids: { uuid: string; pessoaUuid: string }, dados: CadastroPrestadorDados): Promise<void> {
+    try {
+      // Pessoa antes do prestador: mesma ordem de travas do salvarPerfil.
+      await this.hub.database!.transaction(async (m) => {
+        await m.query(
+          `UPDATE servico_pessoas SET tipo = $3, documento = $4, nome = $5, nome_fantasia = $6, updated_at = now()
+            WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL`,
+          [companyUuid, ids.pessoaUuid, dados.tipo, dados.documento, dados.nome, dados.nomeFantasia],
+        );
+        await m.query(
+          `UPDATE servico_prestadores SET descricao = $3, updated_at = now() WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL`,
+          [companyUuid, ids.uuid, dados.descricao],
+        );
+      });
+    } catch (e: any) {
+      if (e?.code === "23505") throw new ApiError(MSG_DOCUMENTO_JA_CADASTRADO, 409);
+      throw e;
+    }
+  }
+
+  async alterarServicos(companyUuid: string, uuid: string, servicosUuids: string[]): Promise<void> {
+    await this.hub.database!.transaction(async (m) => {
+      await this.travarPrestador(m, companyUuid, uuid);
+      await this.travarServicosVisiveis(m, companyUuid, servicosUuids);
+      await this.trocarServicosVisiveis(m, { companyUuid, prestadorUuid: uuid, servicosUuids });
+    });
+  }
+
+  async alterarCidades(companyUuid: string, uuid: string, cidades: CidadeDoPrestador[]): Promise<void> {
+    await this.hub.database!.transaction(async (m) => {
+      await this.travarPrestador(m, companyUuid, uuid);
+      await this.trocarCidades(m, { companyUuid, prestadorUuid: uuid, cidades });
+    });
+  }
+
+  /** Enfileira com outro salvamento do mesmo prestador (app ou painel), para as duas listas não se misturarem. */
+  private async travarPrestador(m: EntityManager, companyUuid: string, uuid: string): Promise<void> {
+    await m.query(`UPDATE servico_prestadores SET updated_at = now() WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL`, [companyUuid, uuid]);
   }
 
   async resumo(companyUuid: string, uuid: string): Promise<PrestadorResumo | null> {

@@ -33,6 +33,7 @@
 
       <q-card v-show="aba === 'cadastro'" flat bordered>
         <q-card-section>
+          <q-btn outline dense no-caps color="primary" icon="edit" label="Editar" class="float-right q-px-sm q-ml-sm" @click="editando = 'cadastro'" />
           <div class="text-caption text-grey-7">{{ prestador.pessoa.tipo === "PF" ? "CPF" : "CNPJ" }}</div>
           <div class="q-mb-sm">{{ formatarDocumento(prestador.pessoa.documento) }}</div>
           <div class="text-caption text-grey-7">Contato</div>
@@ -51,12 +52,14 @@
       </q-card>
       <q-card v-show="aba === 'servicos'" flat bordered>
         <q-card-section>
+          <q-btn outline dense no-caps color="primary" icon="edit" label="Editar" class="float-right q-px-sm q-ml-sm" @click="editando = 'servicos'" />
           <q-chip v-for="s in prestador.servicos" :key="s.uuid" dense :label="s.nome" />
           <div v-if="!prestador.servicos.length" class="text-grey-6">Nenhum</div>
         </q-card-section>
       </q-card>
       <q-card v-show="aba === 'cidades'" flat bordered>
         <q-card-section>
+          <q-btn outline dense no-caps color="primary" icon="edit" label="Editar" class="float-right q-px-sm q-ml-sm" @click="editando = 'cidades'" />
           <q-chip v-for="c in prestador.cidades" :key="c.ibge" dense :label="`${c.nome}/${c.uf}`" />
           <div v-if="!prestador.cidades.length" class="text-grey-6">Nenhuma</div>
         </q-card-section>
@@ -79,6 +82,25 @@
           </div>
         </q-card-section>
       </q-card>
+
+      <editar-cadastro-prestador-dialog
+        :model-value="editando === 'cadastro'"
+        :prestador="prestador"
+        @update:model-value="editando = null"
+        @salvo="carregar"
+      />
+      <editar-servicos-prestador-dialog
+        :model-value="editando === 'servicos'"
+        :prestador="prestador"
+        @update:model-value="editando = null"
+        @salvo="carregar"
+      />
+      <editar-cidades-prestador-dialog
+        :model-value="editando === 'cidades'"
+        :prestador="prestador"
+        @update:model-value="editando = null"
+        @salvo="carregar"
+      />
     </template>
 
     <q-dialog v-model="dialogoPlano" persistent>
@@ -142,6 +164,9 @@ import { computed, defineComponent, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import type { Plano } from "src/@modules/servicos/plano.http";
 import type { PrestadorDetalhe } from "src/@modules/servicos/prestador.http";
+import EditarCadastroPrestadorDialog from "src/components/servicos/EditarCadastroPrestadorDialog.vue";
+import EditarCidadesPrestadorDialog from "src/components/servicos/EditarCidadesPrestadorDialog.vue";
+import EditarServicosPrestadorDialog from "src/components/servicos/EditarServicosPrestadorDialog.vue";
 import {
   PRESTADOR_STATUS,
   ServicosService,
@@ -154,12 +179,14 @@ import {
 
 export default defineComponent({
   name: "PrestadorDetalhe",
+  components: { EditarCadastroPrestadorDialog, EditarCidadesPrestadorDialog, EditarServicosPrestadorDialog },
   setup() {
     const $route = useRoute();
     const $service = new ServicosService();
     const uuid = $route.params.uuid as string;
 
     const aba = ref<"cadastro" | "servicos" | "cidades" | "fotos" | "avaliacoes">("cadastro");
+    const editando = ref<"cadastro" | "servicos" | "cidades" | null>(null);
     const prestador = ref<PrestadorDetalhe | null>(null);
     const planos = ref<Plano[]>([]);
     const fotos = ref<{ uuid: string; url: string }[]>([]);
@@ -240,6 +267,8 @@ export default defineComponent({
 
     return {
       aba,
+      editando,
+      carregar,
       prestador,
       fotos,
       dialogoPlano,

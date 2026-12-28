@@ -15,6 +15,7 @@ import type { PainelHttp } from "src/@modules/servicos/painel.http";
 import type { DestinoAtendimento, ListarPedidosFiltro, PedidoHttp, PedidoStatus } from "src/@modules/servicos/pedido.http";
 import type { PlanoHttp, PlanoInput } from "src/@modules/servicos/plano.http";
 import type {
+  CadastroPrestadorInput,
   ListarPrestadoresFiltro,
   PrestadorHttp,
   PrestadorStatus,
@@ -327,6 +328,26 @@ export class ServicosService {
 
   async alterarPlanoPrestador(uuid: string, planoUuid: string) {
     return (await this.executar(() => this.$prestadorHttp.alterarPlano(uuid, planoUuid), "Plano alterado")) !== null;
+  }
+
+  alterarCadastroPrestador(uuid: string, input: CadastroPrestadorInput) {
+    return this.salvarEdicaoPrestador(() => this.$prestadorHttp.alterarCadastro(uuid, input), "Cadastro salvo");
+  }
+
+  alterarServicosPrestador(uuid: string, servicosUuids: string[]) {
+    return this.salvarEdicaoPrestador(() => this.$prestadorHttp.alterarServicos(uuid, servicosUuids), "Serviços salvos");
+  }
+
+  alterarCidadesPrestador(uuid: string, cidadesIbge: number[]) {
+    return this.salvarEdicaoPrestador(() => this.$prestadorHttp.alterarCidades(uuid, cidadesIbge), "Cidades salvas");
+  }
+
+  /** Só `success` confirma que salvou; sem ele o formulário fica aberto, com o que foi digitado. */
+  private async salvarEdicaoPrestador(fn: () => Promise<{ success?: boolean }>, sucesso: string) {
+    const r = await this.executar(fn);
+    if (!r?.success) return false;
+    this.$q.notify({ type: "positive", message: sucesso });
+    return true;
   }
 
   /** URLs temporárias de leitura; arquivos que falham são omitidos. */

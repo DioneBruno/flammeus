@@ -375,6 +375,10 @@ trabalhos e no contato do prestador contratado e no painel).
 avisos nem vê pedidos novos; conversas em andamento continuam. Editar serviços/cidades não exige nova
 aprovação; documento e nome voltam o status de `aprovado` para `pendente`, e o prestador `recusado` volta a
 `pendente` ao salvar o perfil (reenvio). Cidades: no máximo 50 ("Escolha no máximo 50"); serviços: de 1 a **300** ("Escolha ao menos um serviço" / "Escolha no máximo 300 serviços"). O perfil devolve só os serviços **visíveis**; o `PUT` troca só as marcações visíveis e **preserva** as de serviços ocultos (desativados, ou de grupo/categoria desativados ou excluídos), que voltam a valer quando o serviço volta a ser visível; o limite de 300 conta só os visíveis. Uuid inexistente ou oculto no envio → 400 "Serviço inválido".
+**Edição pela equipe:** no painel, cadastro, serviços e cidades são salvos separadamente, com as mesmas validações e limites
+do app, em qualquer status. O status **não muda** (nem ao trocar documento ou nome) e o prestador não é avisado.
+Telefone e e-mail ficam de fora porque estão ligados ao acesso da pessoa ao app.
+
 A foto de perfil confirmada não substitui a anterior sozinha: a troca (ou remoção) acontece ao salvar o perfil
 (`PUT /prestador`) com o novo `fotoArquivoUuid`; aí as outras fotos da pessoa saem do banco e do S3.
 
@@ -478,6 +482,9 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `POST /prestadores/:uuid/recusar` · `/suspender` | `{ motivo }` |
 | `POST /prestadores/:uuid/reativar` | volta a `aprovado` |
 | `PATCH /prestadores/:uuid/plano` | `{ planoUuid }` |
+| `PATCH /prestadores/:uuid/cadastro` | `{ tipo, documento, nome, nomeFantasia, descricao }` (substitui todos; telefone e e-mail não mudam aqui) |
+| `PATCH /prestadores/:uuid/servicos` | `{ servicosUuids }`: substitui as marcações visíveis |
+| `PATCH /prestadores/:uuid/cidades` | `{ cidadesIbge }`: substitui as cidades |
 | `GET /pedidos?...`, `GET /pedidos/:uuid` | consulta (status, `categoria` — pela `categoria_uuid` do pedido —, `servico`, cidade, período); lista e detalhe trazem `semInteressados`; as mensagens ficam nas rotas abaixo |
 | `GET /pedidos/:uuid/prestadores-disponiveis?busca=` | aprovados que atendem o serviço e a cidade (até 50; não exige plano) |
 | `POST /pedidos/:uuid/vincular` | `{ prestadorUuid }`: a equipe fecha o pedido com o prestador |

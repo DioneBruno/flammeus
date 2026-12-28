@@ -117,5 +117,14 @@ describe("/servicos: prestador (app e painel)", () => {
     expect(det.body.data).toMatchObject({ status: "aprovado", avaliacoes: [], servicos: [{ uuid: servicoUuid, nome: `Servico ${servicoUuid}` }] });
     await http().patch(`/servicos/painel/prestadores/${uuid}/plano`).set("Authorization", equipe).send({ planoUuid: plano }).expect(200);
     await http().post(`/servicos/painel/prestadores/${uuid}/recusar`).set("Authorization", equipe).send({ motivo: "x" }).expect(409);
+
+    const rota = `/servicos/painel/prestadores/${uuid}`;
+    await http().patch(`${rota}/cadastro`).set("Authorization", externo).send({ tipo: "PF", documento: "52998224725", nome: "X" }).expect(403);
+    await http().patch(`${rota}/cadastro`).set("Authorization", equipe).send({ tipo: "PF", documento: "52998224725", nome: "João Silva" }).expect(200);
+    await http().patch(`${rota}/servicos`).set("Authorization", equipe).send({ servicosUuids: [servicoUuid] }).expect(200);
+    await http().patch(`${rota}/servicos`).set("Authorization", equipe).send({}).expect(400);
+    await http().patch(`${rota}/cidades`).set("Authorization", equipe).send({ cidadesIbge: [3304557] }).expect(200);
+    const editado = await http().get(rota).set("Authorization", equipe).expect(200);
+    expect(editado.body.data).toMatchObject({ status: "aprovado", pessoa: { nome: "João Silva" }, cidades: [{ ibge: 3304557 }] });
   });
 });
