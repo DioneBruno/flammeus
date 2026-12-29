@@ -33,6 +33,7 @@ export class GeocodificadorOsm implements Geocodificador {
     if (!a) return null;
     const nome = a.city ?? a.town ?? a.municipality ?? a.village;
     const uf = a["ISO3166-2-lvl4"]?.replace(/^BR-/, "");
+    // console.log("Osm: ", a);
     return {
       cep: cepOuVazio(a.postcode),
       logradouro: (a.road ?? "").slice(0, LIMITE_LOGRADOURO),
