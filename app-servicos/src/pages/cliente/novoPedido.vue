@@ -754,7 +754,9 @@ const servicoUuid = ref("");
 /** Categoria aberta no passo 1 (mostra os grupos e serviços dela sem sair da página). */
 const categoriaAbertaUuid = ref("");
 const buscando = ref(false);
-const descricao = ref("");
+/** O "x" de limpar do campo deixa o valor null. */
+const descricao = ref<string | null>("");
+const textoDescricao = computed(() => descricao.value?.trim() ?? "");
 const midias = ref<MidiaPendente[]>([]);
 const quando = ref("");
 const enviando = ref(false);
@@ -967,7 +969,7 @@ function midiasDoPedido() {
 
 // Mesmas regras do backend: o trajeto basta; sem mídia, só o texto conta.
 function temConteudo() {
-  if (pedeTrajeto.value || descricao.value.trim()) return true;
+  if (pedeTrajeto.value || textoDescricao.value) return true;
   return midiasDoPedido().some(
     (m) => m.midia === "foto" || m.midia === "audio",
   );
@@ -1237,7 +1239,7 @@ async function enviar() {
     }
     const { uuid } = await pedidoHttp.criar({
       servicoUuid: servicoUuid.value,
-      ...(descricao.value.trim() ? { descricao: descricao.value.trim() } : {}),
+      ...(textoDescricao.value ? { descricao: textoDescricao.value } : {}),
       ...(quando.value.trim() ? { quando: quando.value.trim() } : {}),
       // No mapa vai só o ponto (a cidade vem do perímetro no backend): o endereço preenchido pelo perfil pode ser de
       // outro lugar. Vai junto o endereço digitado para esse ponto, se houver.
