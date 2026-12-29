@@ -288,7 +288,7 @@ describe("categorias (painel)", () => {
           imagemUrl: null,
           mostrarNoInicio: false,
           servicos: [
-            { uuid: servicos[categoriaUuid], nome: "Servico", icone: null, imagemUrl: null, mostrarNoInicio: true, pedeTrajeto: false, aceitaMidia: true },
+            { uuid: servicos[categoriaUuid], nome: "Servico", icone: null, imagemUrl: null, mostrarNoInicio: true, pedeTrajeto: false, aceitaMidia: true, variosDestinos: false },
           ],
         },
       ];

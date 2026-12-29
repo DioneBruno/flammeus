@@ -2,31 +2,29 @@ import { ApiError } from "src/@modules/shared/apiError";
 import { Cidade, cidadePorIbge } from "../cidades/cidades";
 import { Ponto } from "../cidades/perimetro";
 import { PessoaServico } from "../pessoas/pessoas.repository";
-import { distanciaKm } from "../shared/distancia";
-import { PedidosRepository, TrajetoPedido } from "./pedidos.repository";
+import { PlanosClienteRepository } from "../planosCliente/planosCliente.repository";
+import { distanciaPercursoKm } from "../shared/distancia";
+import { itensDeParada, MSG_UM_DESTINO, TrajetoNovo, validarParada } from "./paradas";
+import { PedidosRepository } from "./pedidos.repository";
+import { coordenadasValidas, opcional, texto } from "./validacao";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const texto = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-const opcional = (v: unknown, max: number, mensagem: string): string | null => {
-  const t = texto(v);
-  if (t.length > max) throw new ApiError(mensagem, 400);
-  return t || null;
-};
-
 export const MSG_FORA_DA_AREA = "O local marcado fica fora da área atendida";
 export const MSG_FORA_DA_AREA_PARTIDA = "O local de partida fica fora da área atendida";
 export const MSG_SEM_PARTIDA = "Marque o local de partida no mapa";
-export const MSG_SEM_CHEGADA = "Marque o local de chegada no mapa";
 export const MSG_SEM_MIDIA = "Este serviço não aceita áudio, fotos ou vídeos";
 export const MSG_SEM_DESCRICAO = "Descreva o que você precisa";
 
-export type LocalizadorDeCidade = { execute(companyUuid: string, ponto: Ponto): Promise<Cidade | null> };
+type Localizar = (ponto: Ponto) => Cidade | null;
+export type LocalizadorDeCidade = { daEmpresa(companyUuid: string): Promise<Localizar> };
 
 export class CriarPedidoUsecase {
   constructor(
     private readonly repository: PedidosRepository,
     /** Acha a cidade atendida cujo perímetro contém o ponto; sem ele, pedido com coordenadas fica fora da área. */
     private readonly localizarCidade?: LocalizadorDeCidade,
+    /** Plano do cliente, que libera vários destinos; sem ele, um destino por pedido. */
+    private readonly planos?: Pick<PlanosClienteRepository, "planoDaPessoa">,
   ) {}
 
   async execute(companyUuid: string, cliente: PessoaServico, body: any): Promise<{ uuid: string }> {
@@ -45,9 +43,10 @@ export class CriarPedidoUsecase {
     const comLocal = latitude !== null && longitude !== null;
     // Com trajeto, o local do pedido é a partida: marcado no mapa, dentro da área (a cidade dele decide quem é avisado).
     if (servico.pedeTrajeto && !comLocal) throw new ApiError(MSG_SEM_PARTIDA, 400);
+    const localizar: Localizar = (comLocal && (await this.localizarCidade?.daEmpresa(companyUuid))) || (() => null);
     let cidade: Cidade | null;
     if (comLocal) {
-      cidade = (await this.localizarCidade?.execute(companyUuid, { latitude, longitude })) ?? null;
+      cidade = localizar({ latitude, longitude });
       if (!cidade) throw new ApiError(servico.pedeTrajeto ? MSG_FORA_DA_AREA_PARTIDA : MSG_FORA_DA_AREA, 400);
     } else {
       cidade = Number.isInteger(Number(e.cidadeIbge)) && String(e.cidadeIbge).trim() !== "" ? cidadePorIbge(Number(e.cidadeIbge)) : null;
@@ -65,19 +64,10 @@ export class CriarPedidoUsecase {
     const arquivosUuids = [...new Set((ids as string[]).map((id) => id.toLowerCase()))];
     if (!servico.aceitaMidia && arquivosUuids.length) throw new ApiError(MSG_SEM_MIDIA, 400);
 
-    // Chegada só em serviço com trajeto (num serviço sem trajeto, o que vier é ignorado); pode ficar fora da área.
-    let trajeto: TrajetoPedido | null = null;
-    if (servico.pedeTrajeto) {
-      const d = body.destino ?? {};
-      const destino = coordenadasValidas(d.latitude, d.longitude);
-      if (destino.latitude === null || destino.longitude === null) throw new ApiError(MSG_SEM_CHEGADA, 400);
-      const ponto = { latitude: destino.latitude, longitude: destino.longitude };
-      const cidadeDestino = (await this.localizarCidade?.execute(companyUuid, ponto)) ?? null;
-      trajeto = {
-        destino: { ...ponto, cidade: cidadeDestino?.nome ?? null, uf: cidadeDestino?.uf ?? null },
-        distanciaKm: distanciaKm({ latitude: latitude!, longitude: longitude! }, ponto),
-      };
-    }
+    // Destinos só em serviço com trajeto (num serviço sem trajeto, o que vier é ignorado); podem ficar fora da área.
+    const trajeto = servico.pedeTrajeto
+      ? await this.trajeto(companyUuid, cliente.uuid, servico.variosDestinos, { latitude: latitude!, longitude: longitude! }, body, localizar)
+      : null;
 
     // O trajeto já diz o que é o pedido; sem ele, precisa de texto (ou de mídia, se o serviço aceita).
     if (!trajeto && !descricao) {
@@ -110,22 +100,22 @@ export class CriarPedidoUsecase {
     });
     return { uuid };
   }
+
+  private async trajeto(companyUuid: string, clienteUuid: string, variosDestinos: boolean, partida: Ponto, body: any, localizar: Localizar): Promise<TrajetoNovo> {
+    const itens = itensDeParada(body);
+    // A quantidade vem antes de tudo: uma lista enorme não chega a ser validada nem localizada item a item.
+    if (itens.length > 1) {
+      const plano = variosDestinos ? ((await this.planos?.planoDaPessoa(companyUuid, clienteUuid)) ?? null) : null;
+      if (!plano) throw new ApiError(MSG_UM_DESTINO, 400);
+      if (itens.length > plano.maxDestinos) throw new ApiError(`Seu plano permite até ${plano.maxDestinos} destinos por pedido`, 400);
+    }
+    const paradas = itens.map((item) => validarParada(item, variosDestinos));
+    for (const p of paradas) {
+      const atendida = localizar(p);
+      if (atendida) Object.assign(p, { cidade: atendida.nome, uf: atendida.uf });
+    }
+    return { paradas, distanciaKm: distanciaPercursoKm([partida, ...paradas]) };
+  }
 }
 
 const MSG_ARQUIVO = "Arquivo inválido";
-export const MSG_COORDENADAS = "Localização inválida";
-
-const vazio = (v: unknown) => v === undefined || v === null || v === "";
-
-/** Latitude e longitude opcionais: as duas ou nenhuma, números nos limites, guardadas com 6 casas (~10 cm). */
-export function coordenadasValidas(lat: unknown, lng: unknown): { latitude: number | null; longitude: number | null } {
-  if (vazio(lat) && vazio(lng)) return { latitude: null, longitude: null };
-  const latitude = typeof lat === "string" ? Number(lat.trim().replace(",", ".")) : lat;
-  const longitude = typeof lng === "string" ? Number(lng.trim().replace(",", ".")) : lng;
-  if (typeof latitude !== "number" || typeof longitude !== "number" || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-    throw new ApiError(MSG_COORDENADAS, 400);
-  }
-  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) throw new ApiError(MSG_COORDENADAS, 400);
-  const seis = (n: number) => Math.round(n * 1e6) / 1e6;
-  return { latitude: seis(latitude), longitude: seis(longitude) };
-}

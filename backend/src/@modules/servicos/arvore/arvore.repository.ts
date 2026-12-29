@@ -19,9 +19,9 @@ export const MSG_SERVICO_EM_USO = "Serviço em uso: desative em vez de excluir";
  * `mostrarNoInicio`: o grupo marcado vira uma lista no início do app, com os seus serviços marcados.
  */
 export type ItemDados = { nome: string; icone: string | null; ordem: number; ativo: boolean; imagemArquivoUuid: string | null; mostrarNoInicio: boolean };
-/** Parâmetros do serviço que mudam o pedido: trajeto (partida, chegada e km) e mídia (áudio, fotos e vídeos). */
-export type ParametrosServico = { pedeTrajeto: boolean; aceitaMidia: boolean };
-export const PARAMETROS_PADRAO: ParametrosServico = { pedeTrajeto: false, aceitaMidia: true };
+/** Parâmetros do serviço que mudam o pedido: trajeto (partida, chegada e km), mídia (áudio, fotos e vídeos) e vários destinos (só com trajeto). */
+export type ParametrosServico = { pedeTrajeto: boolean; aceitaMidia: boolean; variosDestinos: boolean };
+export const PARAMETROS_PADRAO: ParametrosServico = { pedeTrajeto: false, aceitaMidia: true, variosDestinos: false };
 /** Textos que só servem à busca do app e ao painel (não saem na árvore pública). `flags`: palavras-chave. */
 export type TextosBusca = { descricao: string | null; flags: string[] };
 export type ServicoDados = ItemDados & ParametrosServico & TextosBusca;
@@ -82,7 +82,7 @@ type LinhaItem = {
 /** Colunas de grupo/serviço (alias i) com o caminho da imagem confirmada (alias a). */
 const COLUNAS_ITEM = `i.uuid, i.nome, i.icone, i.ordem, i.ativo, i.imagem_arquivo_uuid, i.mostrar_no_inicio, a.path AS imagem_path`;
 const JOIN_IMAGEM_ITEM = `LEFT JOIN servico_arquivos a ON a.uuid = i.imagem_arquivo_uuid AND a.company_uuid = i.company_uuid AND a.confirmado AND a.deleted_at IS NULL`;
-type LinhaServico = LinhaItem & { pede_trajeto: boolean; aceita_midia: boolean; descricao: string | null; flags: string[] };
+type LinhaServico = LinhaItem & { pede_trajeto: boolean; aceita_midia: boolean; varios_destinos: boolean; descricao: string | null; flags: string[] };
 
 /** Serviço visível: ele, o grupo e a categoria ativos e não excluídos (alias s, g, c). */
 export const JOIN_VISIVEL = `JOIN servico_grupos g ON g.uuid = s.grupo_uuid AND g.company_uuid = s.company_uuid AND g.ativo AND g.deleted_at IS NULL
@@ -113,6 +113,7 @@ function mapearServico(linha: LinhaServico): ServicoNoComCaminho {
     ...mapearItem(linha),
     pedeTrajeto: linha.pede_trajeto,
     aceitaMidia: linha.aceita_midia,
+    variosDestinos: linha.varios_destinos,
     descricao: linha.descricao,
     flags: linha.flags,
   };
@@ -180,7 +181,7 @@ export class ArvoreRepository {
       [companyUuid],
     );
     const servicos: LinhaServico[] = await this.hub.database!.query(
-      `SELECT ${COLUNAS_ITEM}, i.grupo_uuid AS pai_uuid, i.pede_trajeto, i.aceita_midia, i.descricao, i.flags FROM servico_servicos i ${JOIN_IMAGEM_ITEM}
+      `SELECT ${COLUNAS_ITEM}, i.grupo_uuid AS pai_uuid, i.pede_trajeto, i.aceita_midia, i.varios_destinos, i.descricao, i.flags FROM servico_servicos i ${JOIN_IMAGEM_ITEM}
        WHERE i.company_uuid = $1 AND i.deleted_at IS NULL ${filtroItem} ORDER BY i.ordem, i.nome, i.uuid`,
       [companyUuid],
     );
@@ -222,7 +223,7 @@ export class ArvoreRepository {
 
   async buscarServico(companyUuid: string, uuid: string): Promise<ServicoDados | null> {
     const [linha] = await this.hub.database!.query(
-      `SELECT nome, icone, ordem, ativo, imagem_arquivo_uuid, mostrar_no_inicio, pede_trajeto, aceita_midia, descricao, flags
+      `SELECT nome, icone, ordem, ativo, imagem_arquivo_uuid, mostrar_no_inicio, pede_trajeto, aceita_midia, varios_destinos, descricao, flags
        FROM servico_servicos WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL`,
       [companyUuid, uuid],
     );
@@ -231,6 +232,7 @@ export class ArvoreRepository {
           ...mapearDados(linha),
           pedeTrajeto: linha.pede_trajeto,
           aceitaMidia: linha.aceita_midia,
+          variosDestinos: linha.varios_destinos,
           descricao: linha.descricao,
           flags: linha.flags,
         }
@@ -273,7 +275,7 @@ export class ArvoreRepository {
     const [linhas] = await this.hub
       .database!.query(
         `UPDATE servico_servicos SET nome = $3, ordem = $4, ativo = $5, pede_trajeto = $6, aceita_midia = $7, icone = $8,
-           imagem_arquivo_uuid = $9, mostrar_no_inicio = $10, descricao = $11, flags = $12, updated_at = now()
+           imagem_arquivo_uuid = $9, mostrar_no_inicio = $10, descricao = $11, flags = $12, varios_destinos = $13, updated_at = now()
          WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL RETURNING uuid`,
         [
           companyUuid,
@@ -288,6 +290,7 @@ export class ArvoreRepository {
           dados.mostrarNoInicio,
           dados.descricao,
           dados.flags,
+          dados.variosDestinos,
         ],
       )
       .catch((e: unknown) => lancarDuplicado(e, MSG_SERVICO_DUPLICADO));
@@ -326,8 +329,8 @@ export class ArvoreRepository {
       await manager
         .query(
           `INSERT INTO servico_servicos (uuid, company_uuid, grupo_uuid, nome, ordem, ativo, pede_trajeto, aceita_midia, icone, imagem_arquivo_uuid, mostrar_no_inicio,
-             descricao, flags)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+             descricao, flags, varios_destinos)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
           [
             uuid,
             companyUuid,
@@ -342,6 +345,7 @@ export class ArvoreRepository {
             dados.mostrarNoInicio,
             dados.descricao,
             dados.flags,
+            dados.variosDestinos,
           ],
         )
         .catch((e: unknown) => lancarDuplicado(e, MSG_SERVICO_DUPLICADO));
@@ -371,11 +375,19 @@ export class ArvoreRepository {
 
   async servicoVisivel(companyUuid: string, uuid: string): Promise<ServicoVisivel | null> {
     const [linha] = await this.hub.database!.query(
-      `SELECT s.nome, c.uuid AS categoria_uuid, s.pede_trajeto, s.aceita_midia FROM servico_servicos s ${JOIN_VISIVEL}
+      `SELECT s.nome, c.uuid AS categoria_uuid, s.pede_trajeto, s.aceita_midia, s.varios_destinos FROM servico_servicos s ${JOIN_VISIVEL}
        WHERE s.company_uuid = $1 AND s.uuid = $2 AND s.ativo AND s.deleted_at IS NULL`,
       [companyUuid, uuid],
     );
-    return linha ? { nome: linha.nome, categoriaUuid: linha.categoria_uuid, pedeTrajeto: linha.pede_trajeto, aceitaMidia: linha.aceita_midia } : null;
+    return linha
+      ? {
+          nome: linha.nome,
+          categoriaUuid: linha.categoria_uuid,
+          pedeTrajeto: linha.pede_trajeto,
+          aceitaMidia: linha.aceita_midia,
+          variosDestinos: linha.varios_destinos,
+        }
+      : null;
   }
 
   /** Quantos dos uuids (sem repetição) são serviços visíveis da empresa. */

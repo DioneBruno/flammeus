@@ -5,7 +5,8 @@ import { AvaliarPedidoUsecase } from "src/@modules/servicos/avaliacoes/avaliacoe
 import { RegistrarNaoRealizadoUsecase } from "src/@modules/servicos/ocorrencias/ocorrencias.usecases";
 import { CancelarPedidoUsecase, ContratarPrestadorUsecase } from "src/@modules/servicos/pedidos/acoesPedido.usecases";
 import { ContatoPedidoUsecase, DetalharPedidoClienteUsecase, ListarMeusPedidosUsecase } from "src/@modules/servicos/pedidos/consultasPedido.usecases";
-import { coordenadasValidas, CriarPedidoUsecase } from "src/@modules/servicos/pedidos/criarPedido.usecase";
+import { CriarPedidoUsecase } from "src/@modules/servicos/pedidos/criarPedido.usecase";
+import { coordenadasValidas } from "src/@modules/servicos/pedidos/validacao";
 import { LocalizarCidadeUsecase } from "src/@modules/servicos/cidades/cidadesAtendidas.usecases";
 import { garantirUuid } from "src/@modules/servicos/shared/garantirUuid";
 import { pessoaDoReq } from "./pessoaDoReq";

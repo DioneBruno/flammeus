@@ -21,6 +21,7 @@ const TABELAS = [
   "servico_pessoas",
   "servico_arquivos",
   "servico_planos",
+  "servico_planos_cliente",
   "servico_servicos",
   "servico_grupos",
   "servico_categorias",
@@ -285,5 +286,31 @@ describe("schema do módulo servicos", () => {
   test("servico_prestador_categorias não existe mais", async () => {
     const [linha] = await dataSource.query(`SELECT to_regclass('servico_prestador_categorias') AS tabela`);
     expect(linha.tabela).toBeNull();
+  });
+
+  test("paradas: status, coordenadas, motivo e ordem são conferidos pelo banco", async () => {
+    const ped = await pedido(companyA, await pessoa(companyA, "65999990020"));
+    const parada = (ordem: number, extra: { status?: string; motivo?: string | null; latitude?: number } = {}) =>
+      dataSource.query(
+        `INSERT INTO servico_pedido_paradas (uuid, company_uuid, pedido_uuid, ordem, latitude, longitude, status, motivo) VALUES ($1, $2, $3, $4, $5, -56, $6, $7)`,
+        [uuid(), companyA, ped, ordem, extra.latitude ?? -15, extra.status ?? "pendente", extra.motivo ?? null],
+      );
+    expect(await codigoErro(() => parada(1, { status: "x" }))).toBe("23514");
+    expect(await codigoErro(() => parada(1, { latitude: 91 }))).toBe("23514");
+    expect(await codigoErro(() => parada(1, { status: "nao_entregue" }))).toBe("23514");
+    expect(await codigoErro(() => parada(1, { status: "entregue", motivo: "x" }))).toBe("23514");
+    expect(await codigoErro(() => parada(1))).toBeUndefined();
+    expect(await codigoErro(() => parada(1))).toBe("23505");
+    expect(await codigoErro(() => parada(2, { status: "nao_entregue", motivo: "Ninguém atendeu" }))).toBeUndefined();
+  });
+
+  test("plano de cliente: máximo de destinos entre 2 e 50 e nome único por empresa sem diferenciar maiúsculas", async () => {
+    const plano = (nome: string, max: number, company = companyA) =>
+      dataSource.query(`INSERT INTO servico_planos_cliente (uuid, company_uuid, nome, max_destinos) VALUES ($1, $2, $3, $4)`, [uuid(), company, nome, max]);
+    expect(await codigoErro(() => plano("Loja", 1))).toBe("23514");
+    expect(await codigoErro(() => plano("Loja", 51))).toBe("23514");
+    expect(await codigoErro(() => plano("Loja", 5))).toBeUndefined();
+    expect(await codigoErro(() => plano("loja", 5))).toBe("23505");
+    expect(await codigoErro(() => plano("Loja", 5, companyB))).toBeUndefined();
   });
 });

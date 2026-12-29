@@ -44,11 +44,7 @@
               <q-icon name="map" class="q-mr-xs" />{{ pedido.endereco.latitude }}, {{ pedido.endereco.longitude }} (ver no mapa)
             </a>
             <template v-if="pedido.trajeto">
-              <div class="text-caption text-grey-7 q-mt-sm">Chegada</div>
-              <div>{{ pedido.trajeto.destino.cidade ? `${pedido.trajeto.destino.cidade}/${pedido.trajeto.destino.uf}` : "Fora das cidades atendidas" }}</div>
-              <a v-if="linkChegada" :href="linkChegada" target="_blank" rel="noopener" class="text-primary">
-                <q-icon name="map" class="q-mr-xs" />{{ pedido.trajeto.destino.latitude }}, {{ pedido.trajeto.destino.longitude }} (ver no mapa)
-              </a>
+              <paradas-pedido :paradas="pedido.trajeto.paradas" />
               <div class="text-caption text-grey-7 q-mt-sm">Distância (linha reta)</div>
               <div>{{ formatarKm(pedido.trajeto.distanciaKm) }}</div>
               <a v-if="linkRota" :href="linkRota" target="_blank" rel="noopener" class="text-primary">
@@ -163,6 +159,7 @@ import { useRoute } from "vue-router";
 import AtendimentoPedido from "src/components/servicos/AtendimentoPedido.vue";
 import ConversasPedido from "src/components/servicos/ConversasPedido.vue";
 import EscolherPrestadorDialog from "src/components/servicos/EscolherPrestadorDialog.vue";
+import ParadasPedido from "src/components/servicos/ParadasPedido.vue";
 import { useMensagensDoPedido } from "src/@modules/servicos/tempoReal";
 import type { PedidoDetalhe } from "src/@modules/servicos/pedido.http";
 import {
@@ -176,7 +173,7 @@ import {
 
 export default defineComponent({
   name: "PedidoDetalhe",
-  components: { AtendimentoPedido, ConversasPedido, EscolherPrestadorDialog },
+  components: { AtendimentoPedido, ConversasPedido, EscolherPrestadorDialog, ParadasPedido },
   setup() {
     const $q = useQuasar();
     const $route = useRoute();
@@ -211,17 +208,14 @@ export default defineComponent({
       return `https://www.google.com/maps/search/?api=1&query=${e.latitude},${e.longitude}`;
     });
 
-    const linkChegada = computed(() => {
-      const d = pedido.value?.trajeto?.destino;
-      if (!d || d.latitude === null || d.longitude === null) return null;
-      return `https://www.google.com/maps/search/?api=1&query=${d.latitude},${d.longitude}`;
-    });
-
+    /** Rota de carro pelos destinos em ordem. O Google Maps aceita até 9 pontos no meio do caminho: acima disso, sem o link. */
     const linkRota = computed(() => {
       const e = pedido.value?.endereco;
-      const d = pedido.value?.trajeto?.destino;
-      if (!e || !d || e.latitude === null || d.latitude === null) return null;
-      return `https://www.google.com/maps/dir/?api=1&origin=${e.latitude},${e.longitude}&destination=${d.latitude},${d.longitude}`;
+      const pontos = (pedido.value?.trajeto?.paradas ?? []).map((p) => `${p.latitude},${p.longitude}`);
+      const chegada = pontos.pop();
+      if (!e || e.latitude === null || !chegada || pontos.length > 9) return null;
+      const meio = pontos.length ? `&waypoints=${encodeURIComponent(pontos.join("|"))}` : "";
+      return `https://www.google.com/maps/dir/?api=1&origin=${e.latitude},${e.longitude}&destination=${chegada}${meio}`;
     });
 
     const formatarKm = (km: number) => `${km.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`;
@@ -281,7 +275,7 @@ export default defineComponent({
       urls.value = Object.fromEntries(lista.map((u) => [u.uuid, u.url]));
     });
 
-    return { pedido, aba, naoLidas, novidadeNasConversas, versaoAtendimento, versaoConversas, escolhendo, vincular, midias, enderecoEmLinha, linkMapa, linkChegada, linkRota, formatarKm, PEDIDO_STATUS, corDe, labelDe, formatarDataHora, formatarTelefone };
+    return { pedido, aba, naoLidas, novidadeNasConversas, versaoAtendimento, versaoConversas, escolhendo, vincular, midias, enderecoEmLinha, linkMapa, linkRota, formatarKm, PEDIDO_STATUS, corDe, labelDe, formatarDataHora, formatarTelefone };
   },
 });
 </script>

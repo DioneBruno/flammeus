@@ -1,6 +1,7 @@
 import AxiosAdapter from "../http/axiosAdapter";
 import type { Midia } from "./arquivo.http";
 import type { Cidade } from "./cidade.http";
+import type { Parada, ParadaInput } from "./paradas";
 
 const http = new AxiosAdapter();
 
@@ -21,12 +22,19 @@ export interface EnderecoPedido {
 }
 
 /**
- * Serviço com trajeto: o endereço do pedido é a partida. A chegada só traz as coordenadas para quem vê o endereço
- * completo (cliente dono e prestador contratado); a cidade só quando cai numa cidade atendida.
+ * Serviço com trajeto: o endereço do pedido é a partida. `paradas` só vem para quem vê o endereço completo (cliente dono e
+ * prestador contratado); antes de contratar, só a quantidade, as cidades e a distância total em linha reta.
  */
 export interface Trajeto {
   distanciaKm: number;
-  destino: { cidade: string | null; uf: string | null; latitude?: number | null; longitude?: number | null };
+  paradasQtd: number;
+  /** Serviço de entregas: mostra a lista mesmo com um destino só. */
+  variosDestinos: boolean;
+  /** "Cuiabá - MT", sem repetir. */
+  cidades: string[];
+  /** Cidade da última parada; nula fora das cidades atendidas. */
+  destino: { cidade: string | null; uf: string | null };
+  paradas?: Parada[];
 }
 
 export interface PedidoResumo {
@@ -106,8 +114,8 @@ export interface NovoPedidoInput {
     latitude?: number;
     longitude?: number;
   };
-  /** Só em serviço com trajeto: o local de chegada (o endereço acima é a partida). */
-  destino?: { latitude: number; longitude: number };
+  /** Só em serviço com trajeto: os destinos, em ordem (o endereço acima é a partida). */
+  paradas?: ParadaInput[];
   arquivosUuids: string[];
 }
 

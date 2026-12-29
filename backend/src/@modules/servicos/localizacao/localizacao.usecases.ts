@@ -1,7 +1,7 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { ConnectionCacheInterface } from "src/@modules/shared/connections/connectionCache.interface";
 import { Cidade, cidadePorIbge, cidadePorNome } from "../cidades/cidades";
-import { coordenadasValidas, MSG_COORDENADAS } from "../pedidos/criarPedido.usecase";
+import { coordenadasValidas, MSG_COORDENADAS } from "../pedidos/validacao";
 import { MSG_MUITAS_TENTATIVAS } from "../pessoas/limiteCadastro";
 import { cepOuVazio, Geocodificador, LIMITE_BAIRRO, LIMITE_LOGRADOURO, LocalAchado } from "./geocodificador";
 

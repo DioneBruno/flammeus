@@ -1,6 +1,7 @@
 jest.mock("src/@modules/notificacao/sms/enviarSmsRepository", () => ({ EnviarSmsRepository: class {} }));
 import { randomUUID } from "crypto";
 import dataSource from "src/@infra/database/datasource";
+import { PlanosClienteRepository } from "../../planosCliente/planosCliente.repository";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { PessoasRepository } from "../pessoas.repository";
 import { CadastrarClienteEmailUsecase, CadastrarClienteUsecase, MSG_SENHA_CURTA, MeuPerfilUsecase } from "../pessoas.usecases";
@@ -49,7 +50,7 @@ describe("cadastro do cliente no app e perfil", () => {
   const repo = new PessoasRepository(new ConnectionHub({ database: dataSource }));
   const enviar = { execute: jest.fn(async () => ({})) };
   const cadastrar = new CadastrarClienteUsecase(repo, enviar);
-  const perfil = new MeuPerfilUsecase(repo);
+  const perfil = new MeuPerfilUsecase(repo, new PlanosClienteRepository(new ConnectionHub({ database: dataSource })));
 
   beforeAll(async () => {
     await dataSource.initialize();

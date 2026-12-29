@@ -74,6 +74,18 @@ Google (`1793000001700..1793000001900`), 1 da imagem de categoria (`179300000200
 | `1793000002500-servico_categorias-mostrar-no-inicio` | coluna `servico_categorias.mostrar_no_inicio` (padrão `true`): a categoria entra na faixa do início do app |
 | `1793000002600-servico-grupos-servicos-icone` | coluna `icone` em `servico_grupos` e `servico_servicos` |
 | `1793000002700-servico_grupos_servicos-imagem-inicio` | donos de arquivo `grupo` e `servico`; colunas `imagem_arquivo_uuid` e `mostrar_no_inicio` em `servico_grupos` (padrão `false`) e `servico_servicos` (padrão `true`) |
+| `1793000003100-servico-paradas-planos-cliente` | `servico_pedido_paradas`, `servico_planos_cliente`, colunas `servico_pessoas.plano_cliente_uuid` e `servico_servicos.varios_destinos`; troca o CHECK do destino por `distancia_km >= 0` e **converte** cada pedido com trajeto em uma parada |
+
+**Ordem do deploy da `1793000003100` (vários destinos):**
+
+1. `npm run migration:run` (pode rodar com o código antigo no ar);
+2. subir o backend novo;
+3. `npm run servicos:converter-destinos:prod`, para converter os pedidos que o código antigo criou ou finalizou no intervalo. Pode ser
+   repetido sem duplicar. Em desenvolvimento: `npm run servicos:converter-destinos`;
+4. subir o painel e o app.
+
+O `down` da migration **apaga** as paradas e os planos dos clientes. Os pedidos com trajeto criados pelo código novo não
+têm `destino_*`: depois de voltar, ficam sem o destino.
 
 Observações de release:
 
@@ -330,6 +342,8 @@ Todas com `uuid` PK, `company_uuid` (FK `auth_companies`, `ON DELETE CASCADE`), 
 | `servico_email_envios` | último e-mail de "mensagem nova" por `(conversa, destinatário)` |
 | `servico_atendimentos` | conversa da equipe com uma pessoa sobre um pedido: único `(pedido_uuid, pessoa_uuid)`, `papel` (`cliente/prestador`), `ultima_mensagem_em`, `email_enviado_em` |
 | `servico_atendimento_mensagens` | `texto`, `lida_em` e um só autor: `autor_usuario_uuid` (equipe) ou `autor_pessoa_uuid` |
+| `servico_pedido_paradas` | os destinos do pedido: `pedido_uuid`, `ordem` (a do cliente; única por pedido), endereço (`cep`, `logradouro`, `numero`, `complemento`, `bairro`, `cidade`, `uf`, todos opcionais), `latitude`/`longitude` (obrigatórias), `recebedor_nome`, `recebedor_telefone`, `observacao`, `status` (`pendente/entregue/nao_entregue`), `motivo` (só em `nao_entregue`), `marcada_em` |
+| `servico_planos_cliente` | plano do **cliente**: `nome` (até 60; único por empresa), `valor_mensal` (guardado, ainda sem cobrança), `max_destinos` (2..50), `ativo`. Quem tem fica em `servico_pessoas.plano_cliente_uuid` |
 
 ## Regras de domínio
 
@@ -339,6 +353,26 @@ em `cidades/perimetro.ts`; se mais de uma contiver, vale a primeira por UF e nom
 dessa cidade e vai para os prestadores que atendem nela, como qualquer pedido. Ponto fora de todos os perímetros (ou
 empresa sem nenhum) → **400** "O local marcado fica fora da área atendida". Sem coordenadas, cidade e bairro continuam
 obrigatórios. Sem bairro, os avisos dizem "em <cidade>".
+
+**Trajeto e vários destinos** (`pedidos/paradas.ts`). Serviço com `pede_trajeto` guarda a partida no endereço do pedido e
+os destinos em `servico_pedido_paradas`, mesmo quando é um só. Para informar mais de um, o serviço precisa ter
+`varios_destinos` (só vale com o trajeto ligado) **e** o cliente precisa ter um plano ativo; o máximo é o `max_destinos` do
+plano no momento do envio, e mudar o plano não afeta pedidos já criados. A partida tem que estar na área atendida; os
+destinos podem ficar fora. `distancia_km` é a soma em linha reta partida → 1º → … → último, sem a volta.
+
+| Quem | O que recebe em `trajeto` |
+|---|---|
+| Prestador antes de contratar | `distanciaKm`, `paradasQtd`, `cidades` (sem endereço, ponto nem quem recebe) |
+| Prestador contratado, em andamento | tudo, com `paradas` |
+| Prestador contratado, pedido encerrado | `paradas` sem nome, telefone e observação de quem recebe |
+| Cliente dono e equipe | tudo, sempre |
+
+**Marcar as entregas.** Só o prestador contratado, só com o pedido `contratado`; até finalizar ele pode corrigir, inclusive
+voltar para `pendente`. `nao_entregue` exige motivo (até 200). Cada marcação emite `pedido:atualizado` para o cliente, sem
+SMS nem e-mail.
+
+**App antigo em cache.** `POST /pedidos` ainda aceita `destino` como uma parada e as respostas ainda trazem
+`trajeto.destino` com o último. Os dois saem junto com as colunas `destino_*` (ver [pendências](../../pendencias.md)).
 
 **Ciclo do pedido** (`pedidos/pedido.entity.ts`)
 
@@ -354,7 +388,9 @@ aberto ─contratar─► contratado ─finalizar (prestador)─► finalizado �
   no pedido: demais conversas viram `somente_leitura` com mensagem de sistema ("O cliente fechou com outro
   prestador") e avisos pendentes deixam de sair.
 - **Cancelar:** só `aberto`; conversas viram `somente_leitura`. Depois de contratado não se cancela.
-- **Finalizar:** só o prestador contratado, só `contratado`; o cliente é avisado para avaliar.
+- **Finalizar:** só o prestador contratado, só `contratado`; o cliente é avisado para avaliar. Com várias paradas, todas
+  precisam estar marcadas (409 "Marque todas as entregas antes de finalizar"; `nao_entregue` conta como marcada). Com
+  uma só, ela é marcada como entregue junto.
 - **Avaliar:** só o cliente, só `finalizado`, uma vez, **nota 1..5**; recalcula `nota_media`/`avaliacoes_qtd`
   na mesma transação.
 - **Não realizado:** só o cliente, só `contratado` e a partir de **7 dias** após `contratado_em`; cria a
@@ -447,6 +483,7 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | Método e rota | Notas |
 |---|---|
 | `GET /eu` / `PATCH /eu` | cadastro da pessoa logada (`GET` inclui `temGoogle`) |
+| `GET /eu` (plano) | `planoCliente: { nome, maxDestinos }` ou `null` (sem plano ou plano desativado) |
 | `POST /eu/google` | `{ credential }` → 204; conecta a conta Google ao cadastro logado |
 | `POST /eu/celular` · `POST /eu/celular/confirmar` | `{ telefone }` → `{ telefone }` mascarado; `{ codigo }` → `{ pessoa }` (ver [Login com Google](#login-com-google)) |
 | `POST /arquivos` | multipart: `arquivo`, `donoTipo`, `donoUuid?`, `midia`, `duracaoSegundos?` → 201 `{ uuid }` já confirmado; o backend grava no storage. É o envio usado pelo app; nunca aceita `icone_app` nem `categoria` |
@@ -454,6 +491,7 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `POST /arquivos/:uuid/confirmar` | **legado**: confirma o upload de `solicitar` |
 | `GET /arquivos/:uuid/url` | URL assinada de leitura (checa quem pode ver) |
 | `POST /pedidos` | cliente cria: `{ servicoUuid, titulo?, descricao?, quando?, endereco: { cidadeIbge?, bairro?, cep?, ..., latitude?, longitude? }, arquivosUuids? }` → 201 `{ uuid }`. Latitude e longitude são opcionais, as duas ou nenhuma (número ou texto com ponto/vírgula), dentro de ±90 / ±180 e gravadas com 6 casas; senão 400 "Localização inválida". Com elas, a cidade vem do perímetro e o bairro é opcional (ver "Cidade pelo perímetro"); sem elas, `cidadeIbge` e `bairro` são obrigatórios |
+| `POST /pedidos` com trajeto | em serviço com `pede_trajeto`, também `paradas: [{ latitude, longitude, cep?, logradouro?, numero?, complemento?, bairro?, cidadeIbge?, recebedorNome?, recebedorTelefone?, observacao? }]`, na ordem. 400: "Informe o local de chegada" (nenhuma), "Este pedido aceita só um destino" (sem plano ou serviço que não aceita), "Seu plano permite até N destinos por pedido" |
 | `GET /pedidos/cidade-do-local?latitude=&longitude=` | `{ cidade: { ibge, nome, uf } \| null }`: a cidade atendida cujo perímetro contém o ponto (o app mostra antes de enviar) |
 | `GET /localizacao/endereco?latitude=&longitude=` | `{ endereco: { cep, logradouro, bairro, cidade: { ibge, nome, uf } \| null } \| null }`: endereço do ponto (o que não se sabe vem vazio; o número nunca vem). 400 "Localização inválida"; 429; 502 se nenhum serviço de mapas respondeu |
 | `POST /localizacao/ponto` | `{ cidadeIbge, logradouro, numero?, bairro?, cep? }` → 200 `{ local: { ponto: { latitude, longitude }, achouRua } \| null }`; `achouRua: false` quando o ponto é só o do bairro ou da cidade. 400 "Cidade inválida" / "Informe a rua"; 429; 502 |
@@ -469,6 +507,7 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `GET /prestador/pedidos/:uuid` | detalhe (404 antes da onda); `servico` é o nome (string) |
 | `POST /prestador/pedidos/:uuid/interesse` | `{ texto }` (obrigatório; sem anexo) → 201; cria a conversa |
 | `GET /prestador/trabalhos` | pedidos contratados do prestador; `servico` é o nome (string) |
+| `POST /prestador/trabalhos/:uuid/paradas/:paradaUuid` | `{ status: "pendente" \| "entregue" \| "nao_entregue", motivo? }`; 404 se a parada é de outro pedido |
 | `POST /prestador/trabalhos/:uuid/finalizar` | só o contratado |
 | `GET /prestador/avaliacoes` | avaliações recebidas pelo prestador logado |
 | `GET /conversas` | conversas da pessoa, com não lidas |
@@ -488,10 +527,13 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `GET /categorias` | **árvore completa** (inclusive inativos e ramos vazios): categoria (com `imagemUrl`) → `grupos` → `servicos` |
 | `POST /categorias`, `PATCH /categorias/:uuid`, `DELETE /categorias/:uuid` | exclusão só admin (409 se tem grupo ou pedido). Corpo: `nome`, `icone`, `ordem`, `ativa`, `imagemArquivoUuid` (ausente mantém; `null`/vazio remove; uuid de arquivo `categoria` confirmado da empresa, senão 400 "Imagem inválida"). |
 | `POST /grupos`, `PATCH /grupos/:uuid`, `DELETE /grupos/:uuid` | corpo: `categoriaUuid` (só no POST), `nome` (1..80), `ordem`, `ativo`; nome repetido na categoria → 409; exclusão só admin, 409 se tem serviço |
-| `POST /servicos`, `PATCH /servicos/:uuid`, `DELETE /servicos/:uuid` | corpo: `grupoUuid` (só no POST), `nome`, `ordem`, `ativo`; o POST faz a auto-ligação; exclusão só admin, 409 se tem pedido ou prestador ligado |
+| `POST /servicos`, `PATCH /servicos/:uuid`, `DELETE /servicos/:uuid` | corpo: `grupoUuid` (só no POST), `nome`, `ordem`, `ativo`, `variosDestinos` (só vale com o trajeto ligado); o POST faz a auto-ligação; exclusão só admin, 409 se tem pedido ou prestador ligado |
 | `POST /catalogo-base` | só admin; cadastra o catálogo de `@modules/servicos/categorias/seed-service-catalog.json` (validado ao usar; `id`, `code`, `slug` e `description` são ignorados) **só acrescentando o que falta**: casa pelo nome sem diferenciar maiúsculas dentro do mesmo pai e não altera nome, ordem, ativo, ícone nem imagem do que já existe; inativos do arquivo entram inativos; uma transação, `INSERT … ON CONFLICT DO NOTHING` nos índices de `lower(nome)`; serviço novo em grupo que já existia faz a auto-ligação. Resposta `201 { categorias, grupos, servicos, existentes, ligados }` (criados, já existentes, marcações da auto-ligação) |
 | `POST /categorias/imagem` | multipart, campo `arquivo` → 201 `{ uuid }`: só JPG, PNG ou WebP pelos bytes ("Envie a imagem em JPG, PNG ou WebP"), limite de foto (`SERVICOS_FOTO_MAX_MB`); vira arquivo `categoria` confirmado, sem pessoa. Depois mande o `uuid` em `imagemArquivoUuid` |
 | `GET /planos`, `POST /planos`, `PATCH /planos/:uuid`, `DELETE /planos/:uuid` | exclusão só admin |
+| `GET /planos-cliente`, `POST /planos-cliente`, `PATCH`/`DELETE /planos-cliente/:uuid` | planos dos clientes: `nome`, `valorMensal`, `maxDestinos` (2..50), `ativo`; exclusão só admin, 409 "Plano em uso" |
+| `GET /clientes?busca=&planoUuid=` | clientes com contato e plano, paginados; busca por nome, telefone ou e-mail |
+| `PATCH /clientes/:uuid/plano` | `{ planoUuid }`, `null` retira; plano desativado não pode ser atribuído |
 | `GET /prestadores?...`, `GET /prestadores/:uuid` | filtros de status, `categoria` e `servico` (via serviços do prestador), cidade e busca; detalhe com perfil, portfólio e avaliações |
 | `POST /prestadores/:uuid/aprovar` | `{ planoUuid }` (obrigatório) |
 | `POST /prestadores/:uuid/recusar` · `/suspender` | `{ motivo }` |
@@ -529,7 +571,7 @@ usuário interno e módulo); não depende do domínio nem de cadastro de pessoa.
 
 ## Concorrência
 
-Contratar, cancelar, finalizar, avaliar e registrar "não realizado" travam o pedido com `SELECT ... FOR UPDATE`
+Contratar, cancelar, marcar entrega, finalizar, avaliar e registrar "não realizado" travam o pedido com `SELECT ... FOR UPDATE`
 (`pedidos/travarPedido.ts`) e decidem sobre o estado travado. O envio de avisos usa `SKIP LOCKED`. O e-mail
 agrupado reivindica a vaga com um upsert atômico antes de enviar.
 

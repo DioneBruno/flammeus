@@ -311,8 +311,8 @@
           <!-- Trajeto: dois cartões (A partida, B chegada) ligados pela distância. -->
           <template v-if="pedeTrajeto">
             <div class="text-body2 text-grey-8">
-              Informe os <b>dois locais</b> do trajeto. Só quem você contratar
-              vê os pontos exatos.
+              Informe <b>de onde sai</b> e <b>para onde vai</b>. Só quem você
+              contratar vê os pontos exatos.
             </div>
 
             <q-card flat bordered :class="['ponto', `ponto--${estadoPartida}`]">
@@ -392,13 +392,25 @@
               >
                 <q-icon name="south" class="q-mr-xs" />{{
                   distancia !== null
-                    ? `Aproximadamente ${formatarKm(distancia)}`
-                    : "Marque os dois locais para ver a distância"
+                    ? `Aproximadamente ${formatarKm(distancia)}${paradasDoPedido.length > 1 ? " no total, nesta ordem" : ""}`
+                    : "Marque a partida e o destino para ver a distância"
                 }}
               </div>
             </div>
 
-            <q-card flat bordered :class="['ponto', `ponto--${estadoChegada}`]">
+            <lista-paradas
+              v-if="variosDestinos"
+              v-model="paradas"
+              :partida="coordenadas"
+              :maximo="maximoDestinos"
+              :nome-plano="sessao.planoCliente?.nome ?? null"
+            />
+            <q-card
+              v-else
+              flat
+              bordered
+              :class="['ponto', `ponto--${estadoChegada}`]"
+            >
               <q-card-section class="row items-center no-wrap q-pb-sm">
                 <q-avatar
                   size="40px"
@@ -683,6 +695,7 @@ import BuscaServicos from "components/BuscaServicos.vue";
 import CampoCep from "components/CampoCep.vue";
 import CapturaMidia from "components/CapturaMidia.vue";
 import EnderecoTrajeto from "components/EnderecoTrajeto.vue";
+import ListaParadas from "components/ListaParadas.vue";
 import GravadorAudio from "components/GravadorAudio.vue";
 import MapaLocal from "components/MapaLocal.vue";
 import SeletorCidade from "components/SeletorCidade.vue";
@@ -695,7 +708,7 @@ import type { Cidade } from "src/@modules/servicos/cidade.http";
 import { formatarSegundos, liberarMidia } from "src/@modules/servicos/midia";
 import { pedidoHttp } from "src/@modules/servicos/pedido.http";
 import {
-  distanciaKm,
+  distanciaPercursoKm,
   formatarKm,
   latitudeValida,
   lerCoordenada,
@@ -703,11 +716,17 @@ import {
   type Coordenadas,
 } from "src/@modules/servicos/localizacao";
 import {
-  enderecoDoPonto,
+  sugestaoDoPonto,
   textoEndereco,
   type EnderecoDigitado,
   type LocalEscolhido,
 } from "src/@modules/servicos/geocodificar";
+import {
+  novaParada,
+  paraEnvio,
+  telefoneInvalido,
+  type ParadaForm,
+} from "src/@modules/servicos/paradas";
 import { useMarcaStore } from "src/stores/marca";
 import { useSessaoStore } from "src/stores/sessao";
 
@@ -778,6 +797,7 @@ const servicoEscolhido = computed(() => {
           categoriaUuid: c.uuid,
           caminho: `${c.nome} › ${sv.nome}`,
           pedeTrajeto: sv.pedeTrajeto,
+          variosDestinos: sv.variosDestinos,
           aceitaMidia: sv.aceitaMidia,
         };
     }
@@ -788,14 +808,26 @@ const servicoEscolhido = computed(() => {
 /** Parâmetros do serviço escolhido (cadastrados no painel). */
 const pedeTrajeto = computed(() => !!servicoEscolhido.value?.pedeTrajeto);
 const aceitaMidia = computed(() => servicoEscolhido.value?.aceitaMidia ?? true);
-/** Chegada (só em serviço com trajeto); a partida é o local marcado no mapa. */
-const destino = ref<Coordenadas | null>(null);
-/** Endereços digitados da partida (ou do local do serviço, sem trajeto) e da chegada; null quando o ponto foi marcado direto no mapa. */
+const variosDestinos = computed(() => !!servicoEscolhido.value?.variosDestinos);
+/** Sem plano (ou com o plano desativado), um destino por pedido. */
+const maximoDestinos = computed(() => sessao.planoCliente?.maxDestinos ?? 1);
+/** Destinos (só em serviço com trajeto), em ordem; a partida é o local marcado no mapa. */
+const paradas = ref<ParadaForm[]>([]);
+/** O que vai no pedido: em serviço de um destino só, o primeiro (os outros podem ter ficado de outro serviço). */
+const paradasDoPedido = computed(() =>
+  variosDestinos.value ? paradas.value : paradas.value.slice(0, 1),
+);
+/** Endereço digitado da partida (ou do local do serviço, sem trajeto); null quando o ponto foi marcado direto no mapa. */
 const enderecoPartida = ref<EnderecoDigitado | null>(null);
-const enderecoChegada = ref<EnderecoDigitado | null>(null);
+/** Serviço de um destino só: o cartão de chegada mostra e altera a primeira parada. */
+const destino = computed(() => paradas.value[0]?.ponto ?? null);
+const enderecoChegada = computed(() => paradas.value[0]?.endereco ?? null);
 const distancia = computed(() =>
-  coordenadas.value && destino.value
-    ? distanciaKm(coordenadas.value, destino.value)
+  coordenadas.value && paradasDoPedido.value.length
+    ? distanciaPercursoKm([
+        coordenadas.value,
+        ...paradasDoPedido.value.map((x) => x.ponto),
+      ])
     : null,
 );
 // O trajeto tem os próprios botões (Endereço e No mapa) em cada ponto: sem as abas.
@@ -911,6 +943,8 @@ async function carregarLimites() {
 
 onMounted(async () => {
   void carregarLimites();
+  // O plano pode ter mudado no painel desde que o app abriu.
+  void sessao.carregarEu();
   try {
     await catalogo.garantir();
     // Vindo da vitrine com um serviço escolhido: já começa no passo 2 (no 3, se o serviço não aceita mídia).
@@ -1045,8 +1079,13 @@ function aplicarPartida(escolhido: LocalEscolhido | null | undefined) {
 
 function aplicarChegada(escolhido: LocalEscolhido | null | undefined) {
   if (!escolhido) return;
-  destino.value = escolhido.ponto;
-  enderecoChegada.value = escolhido.endereco;
+  const [primeira, ...outras] = paradas.value;
+  paradas.value = [
+    primeira
+      ? { ...primeira, ...escolhido }
+      : novaParada(escolhido.ponto, escolhido.endereco),
+    ...outras,
+  ];
 }
 
 async function abrirMapa() {
@@ -1090,27 +1129,6 @@ async function editarEndereco() {
     !!atual,
   );
   if (editado) enderecoPartida.value = editado;
-}
-
-/** Endereço do ponto para o formulário; sem resposta do mapa, só a cidade atendida (se houver). */
-async function sugestaoDoPonto(
-  ponto: Coordenadas,
-  atendida: Cidade | undefined,
-  anterior: EnderecoDigitado | null,
-): Promise<Partial<EnderecoDigitado>> {
-  const achado = await enderecoDoPonto(ponto).catch(() => null);
-  const cidadeDoPonto = atendida ?? achado?.cidade;
-  // Só ajustou o pino na mesma rua: o número e o complemento já digitados continuam.
-  const mesmaRua =
-    !!achado?.logradouro && achado.logradouro === anterior?.logradouro;
-  return {
-    ...(cidadeDoPonto ? { cidade: cidadeDoPonto } : {}),
-    cep: achado?.cep ?? "",
-    logradouro: achado?.logradouro ?? "",
-    bairro: achado?.bairro ?? "",
-    numero: mesmaRua ? anterior.numero : "",
-    complemento: mesmaRua ? anterior.complemento : "",
-  };
 }
 
 async function abrirMapaChegada() {
@@ -1157,6 +1175,22 @@ function textosDoLocal() {
   };
 }
 
+/** O que impede de seguir com os destinos informados; null se está tudo certo. */
+function problemaNosDestinos(): string | null {
+  const lista = paradasDoPedido.value;
+  if (!lista.length) return "Informe o local de chegada.";
+  if (!variosDestinos.value) return null;
+  // O plano pode ter mudado com a lista pronta: a pessoa escolhe quais tirar.
+  if (lista.length > maximoDestinos.value)
+    return maximoDestinos.value === 1
+      ? "Este pedido aceita só um destino. Remova os outros."
+      : `Seu plano permite até ${maximoDestinos.value} destinos por pedido.`;
+  const i = lista.findIndex((x) => telefoneInvalido(x.recebedorTelefone));
+  return i < 0
+    ? null
+    : `Confira o telefone de quem recebe no destino ${i + 1}.`;
+}
+
 /**
  * Confere o local (ou o trajeto) da etapa 3: avisa o que falta e devolve se dá para seguir, com o ponto marcado
  * (null quando o local veio pela aba Endereço).
@@ -1175,12 +1209,9 @@ function conferirLocal(): { ok: boolean; local: Coordenadas | null } {
     });
     return recusa;
   }
-  if (pedeTrajeto.value && !destino.value) {
-    Notify.create({
-      type: "warning",
-      message: "Informe o local de chegada.",
-      position: "bottom",
-    });
+  const problema = pedeTrajeto.value ? problemaNosDestinos() : null;
+  if (problema) {
+    Notify.create({ type: "warning", message: problema, position: "bottom" });
     return recusa;
   }
   if (!local && !cidade.value) return recusa;
@@ -1259,7 +1290,9 @@ async function enviar() {
               ? { complemento: endereco.complemento.trim() }
               : {}),
           },
-      ...(pedeTrajeto.value && destino.value ? { destino: destino.value } : {}),
+      ...(pedeTrajeto.value
+        ? { paradas: paradasDoPedido.value.map(paraEnvio) }
+        : {}),
       arquivosUuids: paraEnviar.map((m) => m.uuid as string),
     });
     Notify.create({
@@ -1276,6 +1309,11 @@ async function enviar() {
         message: e?.message || "Não foi possível enviar o pedido.",
         position: "bottom",
       });
+    // O plano pode ter mudado com a tela aberta: relê, e volta aos destinos se agora passam do limite.
+    if (e?.response?.status === 400 && paradasDoPedido.value.length > 1) {
+      await sessao.carregarEu();
+      if (paradasDoPedido.value.length > maximoDestinos.value) passo.value = 3;
+    }
   } finally {
     enviando.value = false;
   }

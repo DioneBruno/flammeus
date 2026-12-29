@@ -9,10 +9,12 @@ import type {
   ResultadoCatalogo,
 } from "src/@modules/servicos/categoria.http";
 import type { CidadeAtendidaInput, CidadeHttp } from "src/@modules/servicos/cidade.http";
+import type { ClienteHttp, ListarClientesFiltro } from "src/@modules/servicos/cliente.http";
 import type { OcorrenciaHttp, OcorrenciaStatus } from "src/@modules/servicos/ocorrencia.http";
 import type { PainelHttp } from "src/@modules/servicos/painel.http";
 import type { DestinoAtendimento, ListarPedidosFiltro, PedidoHttp, PedidoStatus } from "src/@modules/servicos/pedido.http";
 import type { PlanoHttp, PlanoInput } from "src/@modules/servicos/plano.http";
+import type { PlanoClienteHttp, PlanoClienteInput } from "src/@modules/servicos/planoCliente.http";
 import type {
   CadastroPrestadorInput,
   ListarPrestadoresFiltro,
@@ -137,6 +139,8 @@ export class ServicosService {
   private $painelHttp = inject("servicoPainelHttp") as PainelHttp;
   private $categoriaHttp = inject("servicoCategoriaHttp") as CategoriaHttp;
   private $planoHttp = inject("servicoPlanoHttp") as PlanoHttp;
+  private $planoClienteHttp = inject("servicoPlanoClienteHttp") as PlanoClienteHttp;
+  private $clienteHttp = inject("servicoClienteHttp") as ClienteHttp;
   private $cidadeHttp = inject("servicoCidadeHttp") as CidadeHttp;
   private $prestadorHttp = inject("servicoPrestadorHttp") as PrestadorHttp;
   private $pedidoHttp = inject("servicoPedidoHttp") as PedidoHttp;
@@ -286,6 +290,33 @@ export class ServicosService {
     if (!(await this.$confirmacao.execute("Excluir este plano? Esta ação não pode ser desfeita.")))
       return false;
     return (await this.executar(() => this.$planoHttp.deletar(uuid), "Plano excluído")) !== null;
+  }
+
+  // Planos de cliente e clientes
+  async listarPlanosCliente() {
+    return this.executarDados(() => this.$planoClienteHttp.listar());
+  }
+
+  async salvarPlanoCliente(uuid: string | null, input: PlanoClienteInput) {
+    const r = await this.executar(
+      () => (uuid ? this.$planoClienteHttp.alterar(uuid, input) : this.$planoClienteHttp.incluir(input)),
+      "Plano salvo",
+    );
+    return r !== null;
+  }
+
+  async excluirPlanoCliente(uuid: string) {
+    if (!(await this.$confirmacao.execute("Excluir este plano? Esta ação não pode ser desfeita.")))
+      return false;
+    return (await this.executar(() => this.$planoClienteHttp.deletar(uuid), "Plano excluído")) !== null;
+  }
+
+  listarClientes(filtro: ListarClientesFiltro) {
+    return this.listar(() => this.$clienteHttp.listar(filtro));
+  }
+
+  async alterarPlanoCliente(uuid: string, planoUuid: string | null) {
+    return (await this.executar(() => this.$clienteHttp.alterarPlano(uuid, planoUuid), "Plano alterado")) !== null;
   }
 
   // Cidades atendidas e perímetros

@@ -3,14 +3,27 @@
     <div class="row items-center page-header q-mb-md">
       <div class="col">
         <p class="text-h5 text-weight-bold q-ma-none text-primary">Planos</p>
-        <p class="text-caption text-grey-6 q-ma-none">Planos dos prestadores e prioridade de aviso</p>
+        <p class="text-caption text-grey-6 q-ma-none">Planos dos prestadores e dos clientes</p>
       </div>
+    </div>
+
+    <q-tabs v-model="aba" dense no-caps align="left" class="text-grey-7" active-color="primary">
+      <q-tab name="prestadores" label="Prestadores" />
+      <q-tab name="clientes" label="Clientes" />
+    </q-tabs>
+    <q-separator class="q-mb-md" />
+
+    <planos-cliente v-if="aba === 'clientes'" />
+
+    <div v-if="aba === 'prestadores'" class="row items-center q-mb-md">
+      <p class="col text-caption text-grey-6 q-ma-none">O plano define a prioridade e o atraso do aviso de cada pedido novo.</p>
       <div class="col-auto">
         <q-btn unelevated color="primary" icon="add" label="Novo plano" @click="abrirDialogo(null)" />
       </div>
     </div>
 
     <q-table
+      v-if="aba === 'prestadores'"
       flat
       bordered
       :rows="itens"
@@ -61,6 +74,7 @@
 
 <script lang="ts">
 import { defineComponent, onMounted, reactive, toRefs } from "vue";
+import PlanosCliente from "src/components/servicos/PlanosCliente.vue";
 import TokenDecode from "src/@modules/auth/tokenDecode";
 import type { Plano } from "src/@modules/servicos/plano.http";
 import { ServicosService } from "./servicos.service";
@@ -79,12 +93,14 @@ const COLUNAS = [
 
 export default defineComponent({
   name: "PlanoListar",
+  components: { PlanosCliente },
   setup() {
     const $service = new ServicosService();
     // O DELETE do backend é só para admin.
     const ehAdmin = TokenDecode.execute()?.user?.position === "admin";
 
     const data = reactive({
+      aba: "prestadores",
       carregando: false,
       itens: [] as Plano[],
       dialogo: false,

@@ -63,6 +63,8 @@ export interface Eu {
   pessoa: Pessoa;
   prestador: PrestadorEu | null;
   temGoogle: boolean;
+  /** Libera vários destinos no mesmo pedido; null sem plano (ou com o plano desativado). */
+  planoCliente: { nome: string; maxDestinos: number } | null;
 }
 
 export interface EnderecoPerfil {

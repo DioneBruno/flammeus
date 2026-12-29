@@ -316,33 +316,36 @@ describe("pedidos do cliente", () => {
       await parametrizar(true, false);
       const { uuid } = await criarComMapa.execute(A, cliente(), { servicoUuid: SERVICO[CAT], endereco: partida, destino: chegadaNaArea });
       const [p] = await dataSource.query(
-        `SELECT cidade, latitude, longitude, destino_latitude, destino_longitude, destino_cidade, destino_uf, distancia_km, descricao FROM servico_pedidos WHERE uuid = $1`,
+        `SELECT p.cidade, p.latitude, p.longitude, pa.ordem, pa.latitude AS chegada_latitude, pa.longitude AS chegada_longitude, pa.cidade AS chegada_cidade, pa.uf AS chegada_uf, p.distancia_km, p.descricao
+           FROM servico_pedidos p JOIN servico_pedido_paradas pa ON pa.pedido_uuid = p.uuid WHERE p.uuid = $1`,
         [uuid],
       );
       expect(p).toEqual({
         cidade: "Cuiabá",
         latitude: "-15.600000",
         longitude: "-56.100000",
-        destino_latitude: "-15.650000",
-        destino_longitude: "-56.050000",
-        destino_cidade: "Cuiabá",
-        destino_uf: "MT",
+        ordem: 1,
+        chegada_latitude: "-15.650000",
+        chegada_longitude: "-56.050000",
+        chegada_cidade: "Cuiabá",
+        chegada_uf: "MT",
         distancia_km: "7.7",
         descricao: null,
       });
       expect((await avisos(uuid)).map((l: any) => l.prestador_uuid)).toEqual([PR.outraCidade]);
-      expect((await detalhar.execute(A, P.cliente, uuid)).pedido.trajeto).toEqual({
-        distanciaKm: 7.7,
+      const resumo = { distanciaKm: 7.7, paradasQtd: 1, variosDestinos: false, cidades: ["Cuiabá - MT"] };
+      expect((await detalhar.execute(A, P.cliente, uuid)).pedido.trajeto).toMatchObject({
+        ...resumo,
         destino: { cidade: "Cuiabá", uf: "MT", latitude: -15.65, longitude: -56.05 },
       });
-      expect((await listar.execute(A, P.cliente))[0].trajeto).toEqual({ distanciaKm: 7.7, destino: { cidade: "Cuiabá", uf: "MT" } });
+      expect((await listar.execute(A, P.cliente))[0].trajeto).toEqual({ ...resumo, destino: { cidade: "Cuiabá", uf: "MT" } });
     });
 
     test("chegada fora da área é aceita, sem cidade; partida fora da área é recusada", async () => {
       await parametrizar(true, false);
       const { uuid } = await criarComMapa.execute(A, cliente(), { servicoUuid: SERVICO[CAT], endereco: partida, destino: chegadaFora });
-      const [p] = await dataSource.query(`SELECT destino_cidade, destino_uf, distancia_km FROM servico_pedidos WHERE uuid = $1`, [uuid]);
-      expect(p).toEqual({ destino_cidade: null, destino_uf: null, distancia_km: "32.1" });
+      const [p] = await dataSource.query(`SELECT pa.cidade, pa.uf, p.distancia_km FROM servico_pedidos p JOIN servico_pedido_paradas pa ON pa.pedido_uuid = p.uuid WHERE p.uuid = $1`, [uuid]);
+      expect(p).toEqual({ cidade: null, uf: null, distancia_km: "32.1" });
       expect(await erro(() => criarComMapa.execute(A, cliente(), { servicoUuid: SERVICO[CAT], endereco: chegadaFora, destino: partida }))).toEqual({
         status: 400,
         message: "O local de partida fica fora da área atendida",
@@ -358,7 +361,7 @@ describe("pedidos do cliente", () => {
       for (const destino of [undefined, {}, { latitude: -15.6 }]) {
         expect(await erro(() => criarComMapa.execute(A, cliente(), { servicoUuid: SERVICO[CAT], endereco: partida, destino }))).toEqual({
           status: 400,
-          message: destino && "latitude" in destino ? "Localização inválida" : "Marque o local de chegada no mapa",
+          message: !destino ? "Informe o local de chegada" : "latitude" in destino ? "Localização inválida" : "Marque o local de chegada no mapa",
         });
       }
       expect(await dataSource.query(`SELECT 1 FROM servico_pedidos WHERE company_uuid = $1`, [A])).toHaveLength(0);
@@ -386,8 +389,8 @@ describe("pedidos do cliente", () => {
 
     test("serviço sem trajeto ignora destino enviado; trajeto nulo nas consultas", async () => {
       const { uuid } = await criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", endereco: endereco(), destino: chegadaNaArea });
-      const [p] = await dataSource.query(`SELECT destino_latitude, distancia_km FROM servico_pedidos WHERE uuid = $1`, [uuid]);
-      expect(p).toEqual({ destino_latitude: null, distancia_km: null });
+      expect(await dataSource.query(`SELECT 1 FROM servico_pedido_paradas WHERE pedido_uuid = $1`, [uuid])).toHaveLength(0);
+      expect((await dataSource.query(`SELECT distancia_km FROM servico_pedidos WHERE uuid = $1`, [uuid]))[0].distancia_km).toBeNull();
       expect((await detalhar.execute(A, P.cliente, uuid)).pedido.trajeto).toBeNull();
     });
   });

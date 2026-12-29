@@ -158,6 +158,10 @@ Lacunas conhecidas dos [documentos do imóvel](backend/modulos/imoveis.md#docume
   celular já confirmado**.
 - Login com Google/cadastro por SMS **recriam** vínculo e pessoa removidos pela empresa (soft delete): decidir a
   política de produto (bloquear quem a empresa removeu ou permitir o retorno).
+- Vários destinos, numa versão seguinte (depois de o app novo estar em uso): remover as colunas
+  `servico_pedidos.destino_*`, o campo `destino` aceito no `POST /pedidos`, o `trajeto.destino` das respostas e o comando
+  `servicos:converter-destinos`.
+- O valor mensal do plano do cliente é só guardado: a cobrança fica para a etapa 2.
 - Etapa 2 (mensalidade Asaas) e etapa 3 (push/apps de loja) ainda não foram feitas.
 - Menores que ficaram da revisão final (dez/2026):
   - Login/SMS: reserva de SMS não atômica (trocar por `INCR`/`SET NX`); enumeração de telefone pelo login e

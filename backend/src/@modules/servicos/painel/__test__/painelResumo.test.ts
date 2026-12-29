@@ -4,7 +4,7 @@ import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { criarArvore } from "../../__test__/arvore.fixture";
 import { PainelResumoRepository } from "../painelResumo.repository";
 
-const id = (n: number) => `b0e50000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const id = (n: number) => `b0f80000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const A = id(1);
 const B = id(2);
 const NOME_USER = "Usuário Servicos Resumo";

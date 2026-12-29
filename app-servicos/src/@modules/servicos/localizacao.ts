@@ -181,13 +181,18 @@ export function aoRecusarChaveGoogleMaps(fn: () => void): () => void {
   return () => avisosFalhaChave.delete(fn);
 }
 
-/** Distância em linha reta (haversine), em km com uma casa: a mesma conta do backend, só para mostrar antes de enviar. */
-export function distanciaKm(a: Coordenadas, b: Coordenadas): number {
+function haversineKm(a: Coordenadas, b: Coordenadas): number {
   const rad = (g: number) => (g * Math.PI) / 180;
   const h =
     Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 +
     Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(rad(b.longitude - a.longitude) / 2) ** 2;
-  return Math.round(2 * 6371.0088 * Math.asin(Math.min(1, Math.sqrt(h))) * 10) / 10;
+  return 2 * 6371.0088 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Soma dos trechos em linha reta, na ordem dos pontos, em km com uma casa: a mesma conta do backend, só para mostrar antes de enviar. */
+export function distanciaPercursoKm(pontos: Coordenadas[]): number {
+  const total = pontos.slice(1).reduce((soma, p, i) => soma + haversineKm(pontos[i]!, p), 0);
+  return Math.round(total * 10) / 10;
 }
 
 export function formatarKm(km: number): string {
@@ -197,4 +202,9 @@ export function formatarKm(km: number): string {
 /** Rota de carro entre dois pontos no Google Maps. */
 export function linkRota(partida: Coordenadas, chegada: Coordenadas): string {
   return `https://www.google.com/maps/dir/?api=1&origin=${partida.latitude},${partida.longitude}&destination=${chegada.latitude},${chegada.longitude}`;
+}
+
+/** Rota de carro até o ponto, saindo de onde a pessoa está. */
+export function linkRotaAte(chegada: Coordenadas): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${chegada.latitude},${chegada.longitude}`;
 }

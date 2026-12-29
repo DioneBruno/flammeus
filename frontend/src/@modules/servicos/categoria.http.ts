@@ -12,8 +12,11 @@ export type Categoria = {
   imagemUrl: string | null;
 };
 
-/** `pedeTrajeto`: o pedido informa partida, chegada e km (transporte). `aceitaMidia`: o pedido aceita áudio, fotos e vídeos. */
-export type ParametrosServico = { pedeTrajeto: boolean; aceitaMidia: boolean };
+/**
+ * `pedeTrajeto`: o pedido informa partida, chegada e km (transporte). `variosDestinos`: cliente com plano informa mais de um
+ * destino (só com trajeto). `aceitaMidia`: o pedido aceita áudio, fotos e vídeos.
+ */
+export type ParametrosServico = { pedeTrajeto: boolean; variosDestinos: boolean; aceitaMidia: boolean };
 /**
  * `icone`: nome do Material Icons; null usa o do pai (serviço → grupo → categoria). `imagemUrl`: imagem (URL
  * temporária) que o app mostra no lugar do ícone. `mostrarNoInicio`: o grupo marcado vira uma lista no início do

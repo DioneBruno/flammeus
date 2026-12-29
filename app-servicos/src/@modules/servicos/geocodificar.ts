@@ -57,3 +57,24 @@ export async function enderecoDoPonto(c: Coordenadas): Promise<EnderecoDoPonto |
   };
   return endereco;
 }
+
+/** Endereço do ponto para o formulário; sem resposta do mapa, só a cidade atendida (se houver). */
+export async function sugestaoDoPonto(
+  ponto: Coordenadas,
+  atendida: Cidade | undefined,
+  anterior: EnderecoDigitado | null,
+): Promise<Partial<EnderecoDigitado>> {
+  const achado = await enderecoDoPonto(ponto).catch(() => null);
+  const cidadeDoPonto = atendida ?? achado?.cidade;
+  // Só ajustou o pino na mesma rua: o número e o complemento já digitados continuam.
+  const mesmaRua =
+    !!achado?.logradouro && achado.logradouro === anterior?.logradouro;
+  return {
+    ...(cidadeDoPonto ? { cidade: cidadeDoPonto } : {}),
+    cep: achado?.cep ?? "",
+    logradouro: achado?.logradouro ?? "",
+    bairro: achado?.bairro ?? "",
+    numero: mesmaRua ? anterior.numero : "",
+    complemento: mesmaRua ? anterior.complemento : "",
+  };
+}

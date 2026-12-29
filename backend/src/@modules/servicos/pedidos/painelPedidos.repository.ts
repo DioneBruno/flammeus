@@ -1,6 +1,8 @@
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { MidiaTipo, PedidoStatus } from "../shared/servicos.tipos";
-import { coordenadas, trajetoDaLinha } from "./pedidos.repository";
+import { montarTrajeto } from "./paradas";
+import { paradasDosPedidos } from "./paradas.repository";
+import { coordenadas } from "./pedidos.repository";
 
 export type FiltroPedidosPainel = {
   status?: PedidoStatus;
@@ -69,7 +71,7 @@ export class PainelPedidosRepository {
   async detalhe(companyUuid: string, uuid: string) {
     const db = this.hub.database!;
     const [p] = await db.query(
-      `SELECT p.*, c.nome AS categoria_nome, s.nome AS servico_nome, cl.nome AS cliente_nome, cl.telefone AS cliente_telefone, cl.email AS cliente_email,
+      `SELECT p.*, c.nome AS categoria_nome, s.nome AS servico_nome, s.varios_destinos, cl.nome AS cliente_nome, cl.telefone AS cliente_telefone, cl.email AS cliente_email,
               pe.nome AS contratado_nome, pe.telefone AS contratado_telefone
          FROM servico_pedidos p
          LEFT JOIN servico_categorias c ON c.uuid = p.categoria_uuid AND c.company_uuid = p.company_uuid AND c.deleted_at IS NULL
@@ -81,6 +83,7 @@ export class PainelPedidosRepository {
       [uuid, companyUuid],
     );
     if (!p) return null;
+    const paradas = await paradasDosPedidos(db, companyUuid, [uuid]);
     const arquivos = await db.query(
       `SELECT uuid, midia, duracao_segundos FROM servico_arquivos
         WHERE company_uuid = $1 AND dono_tipo = 'pedido' AND dono_uuid = $2 AND confirmado AND deleted_at IS NULL ORDER BY created_at`,
@@ -115,7 +118,7 @@ export class PainelPedidosRepository {
         cidadeIbge: p.cidade_ibge,
         ...coordenadas(p),
       },
-      trajeto: trajetoDaLinha(p, true),
+      trajeto: montarTrajeto(p, paradas.get(p.uuid) ?? [], "completa"),
       criadoEm: p.created_at,
       contratadoEm: p.contratado_em,
       finalizadoEm: p.finalizado_em,

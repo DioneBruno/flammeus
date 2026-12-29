@@ -23,7 +23,7 @@
           <a v-if="pontoNoMapa" :href="linkMapaCoordenadas(pontoNoMapa)" target="_blank" rel="noopener" class="block q-mt-xs text-primary">
             <q-icon name="map" class="q-mr-xs" />{{ detalhe.pedido.trajeto ? "Ver a partida no mapa" : "Ver o local no mapa" }}
           </a>
-          <trajeto-pedido v-if="detalhe.pedido.trajeto" :trajeto="detalhe.pedido.trajeto" :partida="pontoNoMapa" class="q-mt-xs" />
+          <trajeto-pedido v-if="detalhe.pedido.trajeto" :trajeto="detalhe.pedido.trajeto" :partida="pontoNoMapa" :com-situacao="COM_CONTATO.includes(detalhe.pedido.status)" class="q-mt-xs" />
           <div v-if="detalhe.pedido.descricao" class="q-mt-md" style="white-space: pre-wrap">{{ detalhe.pedido.descricao }}</div>
         </q-card-section>
 

@@ -2,6 +2,7 @@ import AxiosAdapter from "../http/axiosAdapter";
 import { linkMapaCoordenadas } from "./localizacao";
 import type { PrestadorEu } from "../http/servicos.http";
 import type { Midia } from "./arquivo.http";
+import type { Parada, StatusParada } from "./paradas";
 import type { EnderecoPedido, PedidoStatus, Trajeto } from "./pedido.http";
 
 const http = new AxiosAdapter();
@@ -93,6 +94,8 @@ export const prestadorHttp = {
     http.post(`${base}/pedidos/${uuid}/interesse`, { texto }, { semNotificacao: true }),
   trabalhos: (silencioso = false): Promise<Trabalho[]> => http.get(`${base}/trabalhos`, { silencioso }),
   finalizar: (uuid: string) => http.post(`${base}/trabalhos/${uuid}/finalizar`, {}),
+  marcarParada: (uuid: string, paradaUuid: string, status: StatusParada, motivo?: string): Promise<Parada> =>
+    http.post(`${base}/trabalhos/${uuid}/paradas/${paradaUuid}`, { status, ...(motivo ? { motivo } : {}) }),
   avaliacoes: (pagina: number): Promise<PaginaAvaliacoes> => http.get(`${base}/avaliacoes`, { params: { pagina, porPagina: 20 } }),
 };
 

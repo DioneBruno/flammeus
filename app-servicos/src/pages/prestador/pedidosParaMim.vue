@@ -27,7 +27,7 @@
               <q-item-label class="text-weight-medium">{{ p.titulo }}</q-item-label>
               <q-item-label caption>{{ p.categoria }} › {{ p.servico }} · {{ [p.bairro, p.cidade].filter(Boolean).join(", ") }}</q-item-label>
               <q-item-label v-if="p.trajeto" caption>
-                <q-icon name="route" class="q-mr-xs" />{{ formatarKm(p.trajeto.distanciaKm) }} até {{ p.trajeto.destino.cidade ?? "fora da área" }}
+                <q-icon name="route" class="q-mr-xs" />{{ p.trajeto.paradasQtd > 1 ? resumoDeVarias(p.trajeto) : `${formatarKm(p.trajeto.distanciaKm)} até ${p.trajeto.destino.cidade ?? "fora da área"}` }}
               </q-item-label>
               <q-item-label caption>
                 <span v-if="p.quando">{{ p.quando }} · </span>{{ formatarDataHora(p.criadoEm) }}
@@ -54,6 +54,7 @@ import StatusPrestador from "components/StatusPrestador.vue";
 import { aoVivo, RECONECTOU } from "src/@modules/servicos/aoVivo";
 import { formatarDataHora } from "src/@modules/servicos/formatar";
 import { formatarKm } from "src/@modules/servicos/localizacao";
+import { resumoDeVarias } from "src/@modules/servicos/paradas";
 import { prestadorHttp } from "src/@modules/servicos/prestador.http";
 import type { PedidoParaMim } from "src/@modules/servicos/prestador.http";
 import { useSessaoStore } from "src/stores/sessao";

@@ -173,9 +173,13 @@
               :color="ligado(i, o.campo) ? 'primary' : 'grey-5'"
               :aria-label="`${o.nome}: ${i.nome}`"
               :aria-pressed="ligado(i, o.campo)"
-              @click="$emit('alterar', i, { [o.campo]: !ligado(i, o.campo) })"
+              :disable="semTrajeto(i, o.campo)"
+              @click="$emit('alterar', i, mudancaDaOpcao(i, o.campo))"
             >
-              <q-tooltip>{{ o.nome }}: {{ ligado(i, o.campo) ? "sim" : "não" }}. {{ o.dica }}</q-tooltip>
+              <q-tooltip>
+                {{ o.nome }}: {{ ligado(i, o.campo) ? "sim" : "não" }}. {{ o.dica }}
+                {{ semTrajeto(i, o.campo) ? "Ligue o trajeto primeiro." : "" }}
+              </q-tooltip>
             </q-btn>
             <q-toggle
               :model-value="ativo(i)"
@@ -230,7 +234,7 @@ import type { PropType } from "vue";
 import { VueDraggableNext as draggable } from "vue-draggable-next";
 import type { MudancaItem, NivelCatalogo, NoCatalogo, ServicoNo } from "src/@modules/servicos/categoria.http";
 
-type CampoOpcao = "mostrarNoInicio" | "pedeTrajeto" | "aceitaMidia";
+type CampoOpcao = "mostrarNoInicio" | "pedeTrajeto" | "variosDestinos" | "aceitaMidia";
 type Opcao = { campo: CampoOpcao; icone: string; nome: string; dica: string };
 
 const DICA_INICIO: Record<NivelCatalogo, string> = {
@@ -240,6 +244,7 @@ const DICA_INICIO: Record<NivelCatalogo, string> = {
 };
 const OPCOES_SERVICO: Opcao[] = [
   { campo: "pedeTrajeto", icone: "route", nome: "Trajeto", dica: "O cliente marca partida e chegada, e o pedido mostra os km." },
+  { campo: "variosDestinos", icone: "alt_route", nome: "Vários destinos", dica: "Clientes com plano informam vários destinos no mesmo pedido." },
   { campo: "aceitaMidia", icone: "perm_media", nome: "Mídia", dica: "O pedido aceita áudio, fotos e vídeos." },
 ];
 
@@ -304,6 +309,16 @@ export default defineComponent({
 
     function ligado(i: NoCatalogo, campo: CampoOpcao) {
       return (i as Partial<Record<CampoOpcao, boolean>>)[campo] === true;
+    }
+
+    function semTrajeto(i: NoCatalogo, campo: CampoOpcao) {
+      return campo === "variosDestinos" && !ligado(i, "pedeTrajeto");
+    }
+
+    /** Sem trajeto não há destino: desligar um desliga o outro. */
+    function mudancaDaOpcao(i: NoCatalogo, campo: CampoOpcao): MudancaItem {
+      const novoValor = !ligado(i, campo);
+      return campo === "pedeTrajeto" && !novoValor ? { pedeTrajeto: false, variosDestinos: false } : { [campo]: novoValor };
     }
 
     function plural(n: number, um: string, varios: string) {
@@ -429,6 +444,8 @@ export default defineComponent({
       salvarTextos,
       navegavel,
       opcoes,
+      semTrajeto,
+      mudancaDaOpcao,
       ativo,
       ligado,
       legenda,

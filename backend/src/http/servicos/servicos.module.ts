@@ -75,6 +75,7 @@ import {
   LocalizarCidadeUsecase,
 } from "src/@modules/servicos/cidades/cidadesAtendidas.usecases";
 import { CancelarPedidoUsecase, ContratarPrestadorUsecase, ExpirarPedidosUsecase, FinalizarServicoUsecase } from "src/@modules/servicos/pedidos/acoesPedido.usecases";
+import { MarcarParadaUsecase } from "src/@modules/servicos/pedidos/marcarParada.usecase";
 import { AvisosRepository } from "src/@modules/servicos/avisos/avisos.repository";
 import { EnviarAvisosUsecase } from "src/@modules/servicos/avisos/enviarAvisos.usecase";
 import { AvaliacoesRepository } from "src/@modules/servicos/avaliacoes/avaliacoes.repository";
@@ -125,6 +126,15 @@ import { AppAtendimentosUsecase, PainelAtendimentosUsecase } from "src/@modules/
 import { NotificarAtendimento } from "src/@modules/servicos/atendimentos/notificarAtendimento";
 import { PainelConversasUsecase } from "src/@modules/servicos/conversas/painelConversas.usecase";
 import type { Geocodificador } from "src/@modules/servicos/localizacao/geocodificador";
+import { PainelClientesController } from "./painelClientes.controller";
+import { PlanosClienteRepository } from "src/@modules/servicos/planosCliente/planosCliente.repository";
+import {
+  AlterarPlanoClienteUsecase,
+  ClientesPainelUsecase,
+  DeletarPlanoClienteUsecase,
+  IncluirPlanoClienteUsecase,
+  ListarPlanosClienteUsecase,
+} from "src/@modules/servicos/planosCliente/planosCliente.usecases";
 import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincularPrestador.usecase";
 
 @Module({
@@ -135,6 +145,7 @@ import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincular
     PainelPrestadoresController,
     PainelOperacaoController,
     PainelAtendimentosController,
+    PainelClientesController,
     AppPessoasController,
     AppPrestadorController,
     AppArquivosController,
@@ -215,8 +226,8 @@ import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincular
     })),
     {
       provide: CriarPedidoUsecase,
-      useFactory: (r: PedidosRepository, localizar: LocalizarCidadeUsecase) => new CriarPedidoUsecase(r, localizar),
-      inject: [PedidosRepository, LocalizarCidadeUsecase],
+      useFactory: (r: PedidosRepository, localizar: LocalizarCidadeUsecase, planos: PlanosClienteRepository) => new CriarPedidoUsecase(r, localizar, planos),
+      inject: [PedidosRepository, LocalizarCidadeUsecase, PlanosClienteRepository],
     },
     { provide: ListarMeusPedidosUsecase, useFactory: (r: PedidosRepository) => new ListarMeusPedidosUsecase(r), inject: [PedidosRepository] },
     {
@@ -235,6 +246,11 @@ import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincular
       inject: [PedidosRepository, "ServicosNotificador"],
     },
     { provide: ContatoPedidoUsecase, useFactory: (r: PedidosRepository) => new ContatoPedidoUsecase(r), inject: [PedidosRepository] },
+    {
+      provide: MarcarParadaUsecase,
+      useFactory: (r: PedidosRepository, n: ServicosNotificador) => new MarcarParadaUsecase(r, n),
+      inject: [PedidosRepository, "ServicosNotificador"],
+    },
     ...[ContratarPrestadorUsecase, FinalizarServicoUsecase, VincularPrestadorUsecase].map((Usecase) => ({
       provide: Usecase,
       useFactory: (r: PedidosRepository, n: ServicosNotificador, a: ServicosAvisosPessoa) => new Usecase(r, n, a),
@@ -289,6 +305,12 @@ import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincular
       useFactory: (repository: PlanosRepository) => new Usecase(repository),
       inject: [PlanosRepository],
     })),
+    { provide: PlanosClienteRepository, useFactory: (hub: ConnectionHub) => new PlanosClienteRepository(hub), inject: [ConnectionHub] },
+    ...[ListarPlanosClienteUsecase, IncluirPlanoClienteUsecase, AlterarPlanoClienteUsecase, DeletarPlanoClienteUsecase, ClientesPainelUsecase].map((Usecase) => ({
+      provide: Usecase,
+      useFactory: (repository: PlanosClienteRepository) => new Usecase(repository),
+      inject: [PlanosClienteRepository],
+    })),
     { provide: PessoasRepository, useFactory: (hub: ConnectionHub) => new PessoasRepository(hub), inject: [ConnectionHub] },
     {
       provide: CadastrarClienteUsecase,
@@ -324,7 +346,11 @@ import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincular
       useFactory: (hub: ConnectionHub, sms: GenerateTokenAuthenticationRandomCodeRepository) => new ConfirmarCelularUsecase(new ConfirmarCelularRepository(hub), sms, hub.cache!),
       inject: [ConnectionHub, GenerateTokenAuthenticationRandomCodeRepository],
     },
-    { provide: MeuPerfilUsecase, useFactory: (repository: PessoasRepository) => new MeuPerfilUsecase(repository), inject: [PessoasRepository] },
+    {
+      provide: MeuPerfilUsecase,
+      useFactory: (repository: PessoasRepository, planos: PlanosClienteRepository) => new MeuPerfilUsecase(repository, planos),
+      inject: [PessoasRepository, PlanosClienteRepository],
+    },
     { provide: ArquivosRepository, useFactory: (hub: ConnectionHub) => new ArquivosRepository(hub), inject: [ConnectionHub] },
     {
       provide: ArquivosService,
@@ -381,7 +407,7 @@ import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincular
 export class ServicosModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(DominioMiddleware, ModuloServicosMiddleware).forRoutes(PublicoController);
-    consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloServicosMiddleware).forRoutes(PainelCadastrosController, PainelPrestadoresController, PainelOperacaoController, PainelAtendimentosController);
+    consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloServicosMiddleware).forRoutes(PainelCadastrosController, PainelPrestadoresController, PainelOperacaoController, PainelAtendimentosController, PainelClientesController);
     // Externo permitido: sem InternoMiddleware.
     consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController, AppConversasController, AppAtendimentosController, AppLocalizacaoController);
   }

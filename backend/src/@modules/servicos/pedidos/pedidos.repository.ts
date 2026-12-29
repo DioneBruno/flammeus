@@ -5,6 +5,8 @@ import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { MidiaTipo, PedidoStatus } from "../shared/servicos.tipos";
 import { PRESTADORES_DO_PEDIDO, gerarAvisos, pessoaDoPrestadorDoPedido } from "./elegiveis";
 import { PedidoEntity } from "./pedido.entity";
+import { montarTrajeto, Parada, StatusParada, TrajetoNovo, TrajetoResposta } from "./paradas";
+import { gravarSituacao, inserirParadas, paradasDosPedidos } from "./paradas.repository";
 import { PedidoTravado, travarPedido } from "./travarPedido";
 
 export const DIAS_PARA_EXPIRAR = 30;
@@ -30,23 +32,8 @@ export type EnderecoPedido = {
   longitude: number | null;
 };
 
-/** Serviço com trajeto: o endereço do pedido é a partida; aqui ficam a chegada e a distância em linha reta. */
-export type TrajetoPedido = {
-  destino: { latitude: number; longitude: number; cidade: string | null; uf: string | null };
-  distanciaKm: number;
-};
-
-/** Trajeto como sai nas consultas (null em pedido sem trajeto); `completo` inclui o ponto exato da chegada. */
-export function trajetoDaLinha(l: any, completo: boolean) {
-  if (l.distancia_km === null || l.distancia_km === undefined) return null;
-  const destino = { cidade: l.destino_cidade as string | null, uf: l.destino_uf as string | null };
-  return {
-    distanciaKm: Number(l.distancia_km),
-    destino: completo ? { ...destino, ...coordenadas({ latitude: l.destino_latitude, longitude: l.destino_longitude }) } : destino,
-  };
-}
-
-export const COLUNAS_TRAJETO = `p.destino_latitude, p.destino_longitude, p.destino_cidade, p.destino_uf, p.distancia_km`;
+/** O que as consultas precisam para montar o trajeto, junto das paradas. */
+const COLUNAS_TRAJETO = `p.distancia_km, s.varios_destinos`;
 
 export type PedidoNovo = {
   companyUuid: string;
@@ -58,7 +45,7 @@ export type PedidoNovo = {
   quando: string | null;
   endereco: EnderecoPedido;
   arquivosUuids: string[];
-  trajeto?: TrajetoPedido | null;
+  trajeto?: TrajetoNovo | null;
 };
 
 /** Quem precisa saber que o pedido saiu de `aberto`. */
@@ -93,7 +80,7 @@ export type ContatoPedido = {
     longitude: number | null;
   };
   /** Só para o prestador contratado, em pedido com trajeto. */
-  trajeto?: ReturnType<typeof trajetoDaLinha>;
+  trajeto?: TrajetoResposta | null;
 };
 
 export const MSG_CONTRATADO = "Prestador contratado! Agora vocês podem ver o contato um do outro.";
@@ -119,14 +106,15 @@ export class PedidosRepository {
       await m.query(
         `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, servico_uuid, titulo, descricao, quando,
                                       cep, logradouro, numero, complemento, bairro, cidade, uf, cidade_ibge, latitude, longitude, status, expira_em,
-                                      destino_latitude, destino_longitude, destino_cidade, destino_uf, distancia_km)
+                                      distancia_km)
          VALUES ($1, $2, $3, $4, $17, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $18, $19, 'aberto', now() + $16 * interval '1 day',
-                 $20, $21, $22, $23, $24)`,
+                 $20)`,
         [uuid, novo.companyUuid, novo.clienteUuid, novo.categoriaUuid, novo.titulo, novo.descricao, novo.quando,
          e.cep, e.logradouro, e.numero, e.complemento, e.bairro, e.cidade, e.uf, e.cidadeIbge, DIAS_PARA_EXPIRAR, novo.servicoUuid,
          e.latitude, e.longitude,
-         t?.destino.latitude ?? null, t?.destino.longitude ?? null, t?.destino.cidade ?? null, t?.destino.uf ?? null, t?.distanciaKm ?? null],
+         t?.distanciaKm ?? null],
       );
+      if (t) await inserirParadas(m, novo.companyUuid, uuid, t.paradas);
 
       let midias: MidiaTipo[] = [];
       if (novo.arquivosUuids.length) {
@@ -167,6 +155,7 @@ export class PedidosRepository {
         ORDER BY p.created_at DESC`,
       [companyUuid, clienteUuid],
     );
+    const paradas = await this.paradas(companyUuid, linhas);
     return linhas.map((l: any) => ({
       uuid: l.uuid,
       titulo: l.titulo,
@@ -182,19 +171,20 @@ export class PedidosRepository {
       expiraEm: l.expira_em,
       conversasQtd: l.conversas_qtd,
       naoLidas: l.nao_lidas,
-      trajeto: trajetoDaLinha(l, false),
+      trajeto: montarTrajeto(l, paradas.get(l.uuid) ?? [], "resumo"),
     }));
   }
 
   /** Pedido com tudo, só para o cliente dono. */
   async detalhe(companyUuid: string, clienteUuid: string, uuid: string) {
     const [p] = await this.hub.database!.query(
-      `SELECT p.*, c.nome AS categoria_nome, s.nome AS servico_nome
+      `SELECT p.*, c.nome AS categoria_nome, s.nome AS servico_nome, s.varios_destinos
          FROM servico_pedidos p JOIN servico_categorias c ON c.uuid = p.categoria_uuid JOIN servico_servicos s ON s.uuid = p.servico_uuid
         WHERE p.uuid = $1 AND p.company_uuid = $2 AND p.cliente_uuid = $3 AND p.deleted_at IS NULL`,
       [uuid, companyUuid, clienteUuid],
     );
     if (!p) return null;
+    const paradas = await this.paradas(companyUuid, [p]);
     const arquivos = await this.hub.database!.query(
       `SELECT uuid, midia, duracao_segundos FROM servico_arquivos
         WHERE company_uuid = $1 AND dono_tipo = 'pedido' AND dono_uuid = $2 AND confirmado AND deleted_at IS NULL ORDER BY created_at`,
@@ -255,7 +245,7 @@ export class PedidosRepository {
           cidadeIbge: p.cidade_ibge,
           ...coordenadas(p),
         },
-        trajeto: trajetoDaLinha(p, true),
+        trajeto: montarTrajeto(p, paradas.get(p.uuid) ?? [], "completa"),
         prestadorContratadoUuid: p.prestador_contratado_uuid,
         criadoEm: p.created_at,
         contratadoEm: p.contratado_em,
@@ -296,6 +286,11 @@ export class PedidosRepository {
   private static readonly JA_CONVERSANDO = `EXISTS (SELECT 1 FROM servico_conversas cv
                 WHERE cv.pedido_uuid = p.uuid AND cv.prestador_uuid = pr.uuid AND cv.company_uuid = p.company_uuid AND cv.deleted_at IS NULL) AS ja_conversando`;
 
+  /** Paradas dos pedidos com trajeto, por pedido. */
+  private paradas(companyUuid: string, linhas: { uuid: string; distancia_km: unknown }[]) {
+    return paradasDosPedidos(this.hub.database!, companyUuid, linhas.filter((l) => l.distancia_km !== null).map((l) => l.uuid));
+  }
+
   private async arquivosDosPedidos(companyUuid: string, pedidos: string[]) {
     if (!pedidos.length) return [];
     return this.hub.database!.query(
@@ -315,6 +310,7 @@ export class PedidosRepository {
       [companyUuid, pessoaUuid],
     );
     const arquivos = await this.arquivosDosPedidos(companyUuid, linhas.map((l: any) => l.uuid));
+    const paradas = await this.paradas(companyUuid, linhas);
     return linhas.map((l: any) => {
       const meus = arquivos.filter((a: any) => a.dono_uuid === l.uuid);
       const qtd = (midia: MidiaTipo) => meus.filter((a: any) => a.midia === midia).length;
@@ -329,7 +325,7 @@ export class PedidosRepository {
         criadoEm: l.created_at,
         midias: { fotos: qtd("foto"), videos: qtd("video"), audios: qtd("audio") },
         jaConversando: l.ja_conversando as boolean,
-        trajeto: trajetoDaLinha(l, false),
+        trajeto: montarTrajeto(l, paradas.get(l.uuid) ?? [], "resumo"),
       };
     });
   }
@@ -344,6 +340,7 @@ export class PedidosRepository {
     );
     if (!p) return null;
     const arquivos = await this.arquivosDosPedidos(companyUuid, [uuid]);
+    const paradas = await this.paradas(companyUuid, [p]);
     return {
       uuid: p.uuid,
       titulo: p.titulo,
@@ -357,8 +354,8 @@ export class PedidosRepository {
       criadoEm: p.created_at,
       arquivos: arquivos.map((a: any) => ({ uuid: a.uuid, midia: a.midia as MidiaTipo })),
       jaConversando: p.ja_conversando as boolean,
-      // Antes de contratar: só a distância e a cidade de chegada, sem o ponto exato.
-      trajeto: trajetoDaLinha(p, false),
+      // Antes de contratar: só a distância, a quantidade de destinos e as cidades, sem endereço nem ponto exato.
+      trajeto: montarTrajeto(p, paradas.get(p.uuid) ?? [], "resumo"),
     };
   }
 
@@ -377,6 +374,7 @@ export class PedidosRepository {
         ORDER BY p.contratado_em DESC`,
       [companyUuid, pessoaUuid],
     );
+    const paradas = await this.paradas(companyUuid, linhas);
     return linhas.map((l: any) => ({
       uuid: l.uuid,
       titulo: l.titulo,
@@ -386,7 +384,7 @@ export class PedidosRepository {
       servico: l.servico_nome,
       quando: l.quando,
       endereco: { cep: l.cep, logradouro: l.logradouro, numero: l.numero, complemento: l.complemento, bairro: l.bairro, cidade: l.cidade, uf: l.uf, ...coordenadas(l) },
-      trajeto: trajetoDaLinha(l, true),
+      trajeto: montarTrajeto(l, paradas.get(l.uuid) ?? [], l.status === "contratado" ? "completa" : "encerrada"),
       cliente: { nome: l.cliente_nome, telefone: l.cliente_telefone, email: l.cliente_email },
       criadoEm: l.created_at,
       contratadoEm: l.contratado_em,
@@ -519,9 +517,25 @@ export class PedidosRepository {
     return this.hub.database!.transaction(async (m) => {
       const pedido = await travarPedido(m, companyUuid, uuid, { prestadorPessoa: pessoaUuid });
       const novoStatus = pedido.entidade.transicionar("finalizar", agora);
+      const paradas = (await paradasDosPedidos(m, companyUuid, [uuid])).get(uuid) ?? [];
+      const pendentes = paradas.filter((p) => p.status === "pendente");
+      // Um destino só: finalizar já é dizer que entregou.
+      if (paradas.length > 1 && pendentes.length) throw new ApiError("Marque todas as entregas antes de finalizar", 409);
+      for (const p of pendentes) await gravarSituacao(m, companyUuid, uuid, p.uuid, { status: "entregue", motivo: null });
       await m.query(`UPDATE servico_pedidos SET status = $3, finalizado_em = now(), updated_at = now() WHERE uuid = $1 AND company_uuid = $2`, [uuid, companyUuid, novoStatus]);
       const [pessoa] = await m.query(`SELECT nome FROM servico_pessoas WHERE uuid = $1 AND company_uuid = $2`, [pessoaUuid, companyUuid]);
       return { titulo: pedido.titulo, status: novoStatus, clienteUuid: pedido.clienteUuid, prestadorNome: pessoa.nome };
+    });
+  }
+
+  /** O pedido fica travado, como em `finalizar`: nunca sobra entrega pendente num pedido finalizado. */
+  async marcarParada(companyUuid: string, pessoaUuid: string, uuid: string, paradaUuid: string, situacao: { status: StatusParada; motivo: string | null }): Promise<{ parada: Parada; clienteUuid: string }> {
+    return this.hub.database!.transaction(async (m) => {
+      const pedido = await travarPedido(m, companyUuid, uuid, { prestadorPessoa: pessoaUuid });
+      if (pedido.status !== "contratado") throw new ApiError("Só é possível marcar entregas de um pedido em andamento", 409);
+      const parada = await gravarSituacao(m, companyUuid, uuid, paradaUuid, situacao);
+      if (!parada) throw new ApiError("Entrega não encontrada", 404);
+      return { parada, clienteUuid: pedido.clienteUuid };
     });
   }
 
@@ -531,7 +545,7 @@ export class PedidosRepository {
    */
   async contato(companyUuid: string, pessoaUuid: string, uuid: string): Promise<ContatoPedido | null> {
     const [p] = await this.hub.database!.query(
-      `SELECT p.cliente_uuid, p.cep, p.logradouro, p.numero, p.complemento, p.bairro, p.cidade, p.uf, p.latitude, p.longitude, ${COLUNAS_TRAJETO},
+      `SELECT p.uuid, p.status, p.cliente_uuid, p.cep, p.logradouro, p.numero, p.complemento, p.bairro, p.cidade, p.uf, p.latitude, p.longitude, ${COLUNAS_TRAJETO},
               pr.pessoa_uuid AS prestador_pessoa_uuid,
               cl.nome AS cliente_nome, cl.telefone AS cliente_telefone, cl.email AS cliente_email,
               pp.nome AS prestador_nome, pp.telefone AS prestador_telefone, pp.email AS prestador_email
@@ -539,6 +553,7 @@ export class PedidosRepository {
          JOIN servico_prestadores pr ON pr.uuid = p.prestador_contratado_uuid AND pr.company_uuid = p.company_uuid
          JOIN servico_pessoas cl ON cl.uuid = p.cliente_uuid
          JOIN servico_pessoas pp ON pp.uuid = pr.pessoa_uuid
+         JOIN servico_servicos s ON s.uuid = p.servico_uuid
         WHERE p.uuid = $1 AND p.company_uuid = $2 AND p.deleted_at IS NULL
           AND p.status IN ('contratado', 'finalizado', 'avaliado', 'nao_realizado')`,
       [uuid, companyUuid],
@@ -549,13 +564,14 @@ export class PedidosRepository {
       return { nome: p.prestador_nome, telefone: p.prestador_telefone, email: p.prestador_email, whatsappUrl: whatsapp(p.prestador_telefone) };
     }
     if (p.prestador_pessoa_uuid === pessoaUuid) {
+      const paradas = await this.paradas(companyUuid, [p]);
       return {
         nome: p.cliente_nome,
         telefone: p.cliente_telefone,
         email: p.cliente_email,
         whatsappUrl: whatsapp(p.cliente_telefone),
         endereco: { cep: p.cep, logradouro: p.logradouro, numero: p.numero, complemento: p.complemento, bairro: p.bairro, cidade: p.cidade, uf: p.uf, ...coordenadas(p) },
-        trajeto: trajetoDaLinha(p, true),
+        trajeto: montarTrajeto(p, paradas.get(p.uuid) ?? [], p.status === "contratado" ? "completa" : "encerrada"),
       };
     }
     return null;

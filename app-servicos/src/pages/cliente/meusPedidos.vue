@@ -42,6 +42,9 @@
           <q-item-label caption
             >{{ p.categoriaNome }} › {{ p.servicoNome }} ·
             {{ [p.bairro, p.cidade].filter(Boolean).join(", ") }}<template v-if="p.trajeto">
+              <template v-if="p.trajeto.paradasQtd > 1">
+                · {{ p.trajeto.paradasQtd }} entregas</template
+              >
               · {{ formatarKm(p.trajeto.distanciaKm) }}</template
             ></q-item-label
           >

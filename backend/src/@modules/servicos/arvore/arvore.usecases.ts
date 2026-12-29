@@ -32,7 +32,7 @@ export type ItemInput = {
 };
 type TipoItem = "grupo" | "servico";
 export type IncluirGrupoInput = ItemInput & { categoriaUuid?: unknown };
-export type ParametrosInput = { pedeTrajeto?: unknown; aceitaMidia?: unknown };
+export type ParametrosInput = { pedeTrajeto?: unknown; aceitaMidia?: unknown; variosDestinos?: unknown };
 export type TextosInput = { descricao?: unknown; flags?: unknown };
 export type IncluirServicoInput = ItemInput & ParametrosInput & TextosInput & { grupoUuid?: unknown };
 export type AlterarItemInput = ItemInput & { uuid?: unknown };
@@ -83,10 +83,14 @@ function validarBooleano(valor: unknown, campo: string): boolean {
   return valor;
 }
 
-/** Campo ausente mantém o valor `atual` (o padrão, ao incluir). */
+/** Campo ausente mantém o valor `atual` (o padrão, ao incluir). Vários destinos depende do trajeto: sem ele, desliga junto. */
 function parametros(input: ParametrosInput, atual: ParametrosServico): ParametrosServico {
+  const pedeTrajeto = input.pedeTrajeto === undefined ? atual.pedeTrajeto : validarBooleano(input.pedeTrajeto, "pedeTrajeto");
+  const variosDestinos = input.variosDestinos === undefined ? atual.variosDestinos && pedeTrajeto : validarBooleano(input.variosDestinos, "variosDestinos");
+  if (variosDestinos && !pedeTrajeto) throw new ApiError("Ligue o trajeto para aceitar vários destinos", 400);
   return {
-    pedeTrajeto: input.pedeTrajeto === undefined ? atual.pedeTrajeto : validarBooleano(input.pedeTrajeto, "pedeTrajeto"),
+    pedeTrajeto,
+    variosDestinos,
     aceitaMidia: input.aceitaMidia === undefined ? atual.aceitaMidia : validarBooleano(input.aceitaMidia, "aceitaMidia"),
   };
 }
@@ -232,6 +236,7 @@ export class ArvorePublicaUsecase {
           mostrarNoInicio: s.mostrarNoInicio,
           pedeTrajeto: s.pedeTrajeto,
           aceitaMidia: s.aceitaMidia,
+          variosDestinos: s.variosDestinos,
         })),
       })),
     }));

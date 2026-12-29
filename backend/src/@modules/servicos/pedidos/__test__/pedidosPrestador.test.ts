@@ -118,11 +118,12 @@ describe("pedidos para o prestador", () => {
 
   test("pedido com trajeto: antes de contratar, lista e detalhe mostram só km e cidade de chegada, sem o ponto", async () => {
     const uuid = await pedidoHa(0);
+    await dataSource.query(`UPDATE servico_pedidos SET distancia_km = 357.4 WHERE uuid = $1`, [uuid]);
     await dataSource.query(
-      `UPDATE servico_pedidos SET destino_latitude = -22.123456, destino_longitude = -43.654321, destino_cidade = 'Rio de Janeiro', destino_uf = 'RJ', distancia_km = 357.4 WHERE uuid = $1`,
-      [uuid],
+      `INSERT INTO servico_pedido_paradas (uuid, company_uuid, pedido_uuid, ordem, latitude, longitude, cidade, uf) VALUES (gen_random_uuid(), $1, $2, 1, -22.123456, -43.654321, 'Rio de Janeiro', 'RJ')`,
+      [A, uuid],
     );
-    const esperado = { distanciaKm: 357.4, destino: { cidade: "Rio de Janeiro", uf: "RJ" } };
+    const esperado = { distanciaKm: 357.4, paradasQtd: 1, variosDestinos: false, cidades: ["Rio de Janeiro - RJ"], destino: { cidade: "Rio de Janeiro", uf: "RJ" } };
     expect((await listar.execute(A, P.ouro))[0].trajeto).toEqual(esperado);
     const d: any = await detalhar.execute(A, P.ouro, uuid);
     expect(d.trajeto).toEqual(esperado);

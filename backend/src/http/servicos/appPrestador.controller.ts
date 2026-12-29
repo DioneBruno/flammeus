@@ -4,6 +4,7 @@ import { PessoasRepository } from "src/@modules/servicos/pessoas/pessoas.reposit
 import { SalvarPerfilPrestadorUsecase } from "src/@modules/servicos/prestadores/prestadores.usecases";
 import { DetalharPedidoPrestadorUsecase, ListarPedidosPrestadorUsecase, ListarTrabalhosPrestadorUsecase } from "src/@modules/servicos/pedidos/consultasPedido.usecases";
 import { FinalizarServicoUsecase } from "src/@modules/servicos/pedidos/acoesPedido.usecases";
+import { MarcarParadaUsecase } from "src/@modules/servicos/pedidos/marcarParada.usecase";
 import { MinhasAvaliacoesUsecase } from "src/@modules/servicos/avaliacoes/avaliacoes.usecases";
 import { garantirUuid } from "src/@modules/servicos/shared/garantirUuid";
 import { pessoaDoReq } from "./pessoaDoReq";
@@ -18,6 +19,7 @@ export class AppPrestadorController {
     readonly listarTrabalhos: ListarTrabalhosPrestadorUsecase,
     readonly finalizar: FinalizarServicoUsecase,
     readonly minhasAvaliacoes: MinhasAvaliacoesUsecase,
+    readonly marcarParada: MarcarParadaUsecase,
   ) {}
 
   @Put("prestador")
@@ -48,6 +50,19 @@ export class AppPrestadorController {
   async finalizarTrabalho(@Req() req: any, @Param("uuid") uuid: string, @Res() res: Response) {
     const pessoa = await pessoaDoReq(req, this.pessoas);
     return res.status(200).json(await this.finalizar.execute(req.companyUuid, pessoa.uuid, garantirUuid(uuid, "Pedido não encontrado")));
+  }
+
+  @Post("prestador/trabalhos/:uuid/paradas/:paradaUuid")
+  async marcarEntrega(@Req() req: any, @Param("uuid") uuid: string, @Param("paradaUuid") paradaUuid: string, @Body() body: any, @Res() res: Response) {
+    const pessoa = await pessoaDoReq(req, this.pessoas);
+    const parada = await this.marcarParada.execute(
+      req.companyUuid,
+      pessoa.uuid,
+      garantirUuid(uuid, "Pedido não encontrado"),
+      garantirUuid(paradaUuid, "Entrega não encontrada"),
+      body,
+    );
+    return res.status(200).json(parada);
   }
 
   @Get("prestador/avaliacoes")

@@ -51,6 +51,7 @@ describe("/servicos/painel: perfil do token", () => {
   afterAll(async () => {
     await app.close();
     await dataSource.query(`DELETE FROM servico_arquivos WHERE company_uuid = $1`, [EMPRESA]);
+    await dataSource.query(`DELETE FROM servico_planos_cliente WHERE company_uuid = $1`, [EMPRESA]);
     await dataSource.query(`DELETE FROM auth_company_modulos WHERE company_uuid = $1`, [EMPRESA]);
     await dataSource.query(`DELETE FROM auth_companies WHERE uuid = $1`, [EMPRESA]);
     await dataSource.destroy();
@@ -60,7 +61,7 @@ describe("/servicos/painel: perfil do token", () => {
 
   test("usuário externo recebe 403 em GET /servicos/painel/pedidos e nas demais rotas de operação", async () => {
     const externo = token({ uuid: U_EXTERNO, roles: ["usuario-externo"] });
-    for (const rota of ["resumo", "pedidos", "ocorrencias", "avaliacoes", "aparencia"]) await get(rota, externo).expect(403);
+    for (const rota of ["resumo", "pedidos", "ocorrencias", "avaliacoes", "aparencia", "clientes", "planos-cliente"]) await get(rota, externo).expect(403);
   });
 
   test("usuário interno (com cargo) acessa", async () => {
@@ -107,6 +108,19 @@ describe("/servicos/painel: perfil do token", () => {
         .expect(400);
       expect(vazio.body.message).toBe("Envie uma imagem");
     });
+  });
+
+  test("planos de cliente e clientes: equipe cria e lista; só admin exclui", async () => {
+    const jwt = (position: string) => token({ uuid: U_EXTERNO, position, roles: [] });
+    const http = () => request(app.getHttpServer());
+    const criado = await http().post("/servicos/painel/planos-cliente").set("Authorization", `Bearer ${jwt("lider")}`).send({ nome: "Loja", maxDestinos: 5 }).expect(201);
+    const uuid = criado.body.data.uuid;
+    await http().patch(`/servicos/painel/planos-cliente/${uuid}`).set("Authorization", `Bearer ${jwt("lider")}`).send({ maxDestinos: 8 }).expect(200);
+    expect((await get("planos-cliente", jwt("lider")).expect(200)).body.data).toEqual([{ uuid, nome: "Loja", valorMensal: 0, maxDestinos: 8, ativo: true }]);
+    expect((await get("clientes", jwt("lider")).expect(200)).body).toEqual({ success: true, data: [], meta: { total: 0 } });
+    await http().patch(`/servicos/painel/clientes/${uuid}/plano`).set("Authorization", `Bearer ${jwt("lider")}`).send({ planoUuid: uuid }).expect(404);
+    await http().delete(`/servicos/painel/planos-cliente/${uuid}`).set("Authorization", `Bearer ${jwt("lider")}`).expect(403);
+    await http().delete(`/servicos/painel/planos-cliente/${uuid}`).set("Authorization", `Bearer ${jwt("admin")}`).expect(200);
   });
 
   describe("árvore: grupos e serviços", () => {

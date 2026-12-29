@@ -10,6 +10,7 @@ interface EstadoSessao {
   pessoa: Pessoa | null;
   prestador: Eu["prestador"];
   temGoogle: boolean;
+  planoCliente: Eu["planoCliente"];
   modo: Modo;
 }
 
@@ -21,6 +22,7 @@ export const useSessaoStore = defineStore("sessao", {
     pessoa: null,
     prestador: null,
     temGoogle: false,
+    planoCliente: null,
     modo: "cliente",
   }),
 
@@ -47,6 +49,7 @@ export const useSessaoStore = defineStore("sessao", {
       this.pessoa = eu.pessoa;
       this.prestador = eu.prestador;
       this.temGoogle = !!eu.temGoogle;
+      this.planoCliente = eu.planoCliente ?? null;
       // Sem perfil de prestador só existe o modo cliente; quem só presta serviço fica no modo prestador;
       // quem faz as duas coisas volta ao último modo escolhido neste aparelho.
       if (!eu.prestador) this.modo = "cliente";
@@ -148,6 +151,7 @@ export const useSessaoStore = defineStore("sessao", {
       this.pessoa = null;
       this.prestador = null;
       this.temGoogle = false;
+      this.planoCliente = null;
       this.modo = "cliente";
     },
   },

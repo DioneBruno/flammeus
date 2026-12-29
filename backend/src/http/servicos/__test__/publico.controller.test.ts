@@ -220,6 +220,7 @@ describe("PublicoController /servicos/publico", () => {
               mostrarNoInicio: true,
               pedeTrajeto: false,
               aceitaMidia: true,
+              variosDestinos: false,
             },
           ],
         },

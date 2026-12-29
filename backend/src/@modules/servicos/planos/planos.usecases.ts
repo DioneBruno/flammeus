@@ -13,11 +13,11 @@ export type PlanoInput = {
 
 const MAX_ATRASO_MINUTOS = 10080;
 
-function exigirEmpresa(companyUuid: string) {
+export function exigirEmpresa(companyUuid: string) {
   if (!companyUuid) throw new ApiError("Empresa não identificada", 401);
 }
 
-function validarNome(valor: unknown): string {
+export function validarNome(valor: unknown): string {
   const nome = typeof valor === "string" ? valor.trim() : "";
   if (nome.length < 1 || nome.length > 60) throw new ApiError("Nome do plano deve ter entre 1 e 60 caracteres");
   return nome;
@@ -36,7 +36,7 @@ function validarAtraso(valor: unknown): number {
   return valor as number;
 }
 
-function validarValor(valor: unknown): number {
+export function validarValor(valor: unknown): number {
   if (typeof valor !== "number" || !Number.isFinite(valor) || valor < 0 || valor > 9999999999) throw new ApiError("Valor mensal inválido");
   return Math.round(valor * 100) / 100;
 }
@@ -46,7 +46,7 @@ function validarDiasGratis(valor: unknown): number {
   return valor as number;
 }
 
-function validarAtivo(valor: unknown): boolean {
+export function validarAtivo(valor: unknown): boolean {
   if (typeof valor !== "boolean") throw new ApiError("Campo ativo deve ser verdadeiro ou falso");
   return valor;
 }

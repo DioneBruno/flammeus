@@ -4,6 +4,7 @@ import { ApiValidate } from "src/@modules/shared/apiValidate";
 import { cidadePorIbge } from "../cidades/cidades";
 import { normalizarTelefone } from "../shared/telefone";
 import { PessoaTipo } from "../shared/servicos.tipos";
+import { PlanosClienteRepository } from "../planosCliente/planosCliente.repository";
 import { LimiteCadastroServicos } from "./limiteCadastro";
 import { MSG_CELULAR_JA_CADASTRADO, MSG_CELULAR_NAO_CADASTRAVEL, MSG_EMAIL_JA_CADASTRADO, PessoaAlteracao, PessoaServico, PessoasRepository } from "./pessoas.repository";
 
@@ -113,7 +114,10 @@ export class CadastrarClienteEmailUsecase {
 }
 
 export class MeuPerfilUsecase {
-  constructor(private readonly repository: PessoasRepository) {}
+  constructor(
+    private readonly repository: PessoasRepository,
+    private readonly planos: Pick<PlanosClienteRepository, "planoDaPessoa">,
+  ) {}
 
   /** Pessoa do token; quem veio de outro módulo ganha o cadastro de cliente a partir de auth_users. */
   async pessoa(companyUuid: string, userUuid: string): Promise<PessoaServico> {
@@ -136,7 +140,8 @@ export class MeuPerfilUsecase {
     const pessoa = await this.pessoa(companyUuid, userUuid);
     const prestador = pessoa.ehPrestador ? await this.repository.prestadorDaPessoa(companyUuid, pessoa.uuid) : null;
     const temGoogle = await this.repository.temGoogle(userUuid);
-    return { pessoa, prestador, temGoogle };
+    const planoCliente = await this.planos.planoDaPessoa(companyUuid, pessoa.uuid);
+    return { pessoa, prestador, temGoogle, planoCliente };
   }
 
   async alterar(companyUuid: string, userUuid: string, body: any) {

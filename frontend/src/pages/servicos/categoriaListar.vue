@@ -274,6 +274,7 @@ export default defineComponent({
             ativo: true,
             mostrarNoInicio: true,
             pedeTrajeto: false,
+            variosDestinos: false,
             aceitaMidia: true,
             descricao: null,
             flags: [],

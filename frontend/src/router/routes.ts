@@ -144,6 +144,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import("pages/servicos/prestadorDetalhe.vue"),
       },
       {
+        path: "servicos/clientes",
+        name: "servicos.clientes",
+        component: () => import("pages/servicos/clienteListar.vue"),
+      },
+      {
         path: "servicos/pedidos",
         name: "servicos.pedidos",
         component: () => import("pages/servicos/pedidoListar.vue"),

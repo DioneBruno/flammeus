@@ -55,6 +55,7 @@ function camposServico(body: any) {
     ...camposItem(body),
     pedeTrajeto: body?.pedeTrajeto,
     aceitaMidia: body?.aceitaMidia,
+    variosDestinos: body?.variosDestinos,
     descricao: body?.descricao,
     flags: body?.flags,
   };

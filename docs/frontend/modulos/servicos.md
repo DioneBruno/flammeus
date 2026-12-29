@@ -39,10 +39,15 @@ topo dela limpa o destino; na tela de entrar, com destino guardado, aparece o av
 | `servicos.avaliacoes` | `avaliacaoListar.vue` | lista; ocultar/reexibir comentário (a nota continua contando) |
 | `servicos.categorias` | `categoriaListar.vue` | **árvore** categoria → grupos → serviços (`GET /categorias` do painel, com inativos); em cada nível incluir, editar (nome, ordem, ativo), ativar/desativar e excluir (só admin; 409 "em uso" vira aviso); a categoria mantém ícone material e imagem (JPG/PNG/WebP, prévia, remover; sobe ao salvar) com miniatura; grupo e serviço têm nome, ícone, **imagem** (mesmo envio da categoria: `POST /grupos/imagem` e `POST /servicos/imagem`, multipart), ordem, ativo e **Mostrar no início do app** (grupo novo vem desligado, serviço novo ligado), com miniatura na árvore, etiqueta "No início" no grupo e "Fora do início" no serviço desmarcado de um grupo que está no início; "Novo grupo" na categoria, "Novo serviço" no grupo; inativos aparecem esmaecidos com a etiqueta Inativo; botão **Cadastrar Serviços Base** (só admin) pede confirmação, chama `POST /catalogo-base`, avisa "Importados: X categorias, Y grupos, Z serviços (N já existiam)" (ou "Nada novo…") e recarrega a árvore |
 | `servicos.cidades` | `cidadeListar.vue` | cidades atendidas (cidade, UF, quantidade de perímetros; "Sem perímetro" em destaque). Diálogo em tela cheia: busca do município (`GET /municipios`) e `components/servicos/EditorPerimetros.vue` (Leaflet + OpenStreetMap): "Novo perímetro" → clicar no mapa marca os pontos do contorno (tracejado), "Desfazer ponto", "Concluir perímetro" (mínimo 3) ou "Cancelar"; clicar num perímetro (ou no chip dele) seleciona e permite excluir; vários perímetros por cidade. Sem perímetros, o mapa tenta centralizar na cidade escolhida (busca do Nominatim/OpenStreetMap). Excluir só admin |
-| `servicos.planos` | `planoListar.vue` | CRUD (nome, prioridade, atraso do aviso em minutos; valor e dias grátis para a etapa 2); excluir só admin |
+| `servicos.planos` | `planoListar.vue` | abas **Prestadores** e **Clientes** (`components/servicos/PlanosCliente.vue`: nome, valor mensal, máximo de destinos por pedido, ativo). Prestadores: CRUD (nome, prioridade, atraso do aviso em minutos; valor e dias grátis para a etapa 2); excluir só admin |
+| `servicos.clientes` | `clienteListar.vue` | clientes com contato e plano; busca por nome, telefone ou e-mail, filtro por plano e **Alterar plano** (atribuir ou retirar) |
 | `servicos.aparencia` | `aparencia.vue` | nome do app (usado nos SMS e e-mails) e **Client ID do Google** (opcional; vazio usa o do ambiente; ver [Google Cloud](../../backend/modulos/servicos.md#google-cloud-passo-a-passo)) |
 
 **Filtros por categoria e serviço.** `components/servicos/FiltroCategoriaServico.vue` (usado em `prestadorListar` e `pedidoListar`): select de Categoria e select de Serviço com busca sem acento; o de serviço mostra "Categoria › Grupo" embaixo de cada opção e se restringe à categoria escolhida. As opções vêm da árvore do painel (`servicos.service.ts`) e os filtros seguem como `categoria` e `servico` na consulta. Nos detalhes de pedido e de prestador aparecem os serviços em vez das categorias.
+
+**Vários destinos.** No catálogo, o serviço tem a opção "Vários destinos", que só liga com o trajeto (desligar o trajeto
+desliga as duas). No detalhe do pedido, `components/servicos/ParadasPedido.vue` lista os destinos com quem recebe,
+situação, horário e motivo. "Ver a rota" passa por todos e some acima de 10 destinos, por limite do Google Maps.
 
 ### Verificação
 
@@ -100,6 +105,14 @@ local" pega a latitude e a longitude do **centro do mapa** e preenche os campos 
 coordenadas ou `null`). Funções em `@modules/servicos/localizacao.ts`. O cliente vê
 "Ver o local no mapa" no detalhe do pedido; nos trabalhos do prestador o link do endereço abre o ponto exato no
 Google Maps quando há coordenadas (senão busca pelo endereço). O painel mostra as coordenadas com link para o mapa.
+
+**Trajeto e vários destinos.** Em serviço com trajeto, a etapa "Trajeto" (`TrajetoPedido`) pede a partida e o destino.
+Quando o serviço aceita vários destinos e o cliente tem plano (`sessao` → `planoCliente`), entra `ListaParadas`: adicionar,
+subir, descer e remover destinos, quem recebe e observação (opcionais), contador "2 de 5 do plano Loja" e a distância
+total. O plano é relido ao abrir a tela. Tipos e regras em `@modules/servicos/paradas.ts`. `ParadasPedido` mostra os
+destinos no pedido do cliente (que acompanha cada entrega ao vivo) e nos trabalhos do prestador, com "Abrir rota",
+"Ligar", "Entregue", "Não entregue" (pede o motivo) e "Corrigir". "Finalizei o serviço" só libera com todas marcadas.
+Com um destino num serviço comum, as telas seguem com partida, chegada e finalizar em um toque.
 
 **Google.** `BotaoGoogle` (props `clientId`, `texto`; emite `credential`) carrega o script do Google Identity Services
 (`@modules/servicos/google.ts`) e renderiza o botão oficial; se o script não carrega mostra "Não foi possível carregar o

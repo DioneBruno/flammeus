@@ -55,8 +55,15 @@ export class DeletarCidadeAtendidaUsecase {
 export class LocalizarCidadeUsecase {
   constructor(readonly repo: Pick<CidadesAtendidasRepository, "listar">) {}
   async execute(companyUuid: string, ponto: Ponto): Promise<Cidade | null> {
+    return (await this.daEmpresa(companyUuid))(ponto);
+  }
+
+  /** Carrega as cidades uma vez, para localizar vários pontos. */
+  async daEmpresa(companyUuid: string): Promise<(ponto: Ponto) => Cidade | null> {
     const cidades = await this.repo.listar(companyUuid);
-    const achada = cidades.find((c) => pontoNosPoligonos(ponto, c.poligonos));
-    return achada ? { ibge: achada.ibge, nome: achada.nome, uf: achada.uf } : null;
+    return (ponto) => {
+      const achada = cidades.find((c) => pontoNosPoligonos(ponto, c.poligonos));
+      return achada ? { ibge: achada.ibge, nome: achada.nome, uf: achada.uf } : null;
+    };
   }
 }

@@ -17,6 +17,27 @@ export type PedidoResumo = {
   semInteressados: boolean;
 };
 
+/** Um destino do pedido e a situação da entrega. */
+export type ParadaPedido = {
+  uuid: string;
+  ordem: number;
+  cep: string | null;
+  logradouro: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  uf: string | null;
+  latitude: number;
+  longitude: number;
+  recebedorNome: string | null;
+  recebedorTelefone: string | null;
+  observacao: string | null;
+  status: "pendente" | "entregue" | "nao_entregue";
+  motivo: string | null;
+  marcadaEm: string | null;
+};
+
 export type PedidoDetalhe = {
   uuid: string;
   titulo: string;
@@ -38,11 +59,8 @@ export type PedidoDetalhe = {
     latitude: number | null;
     longitude: number | null;
   };
-  /** Serviço com trajeto: o endereço é a partida; aqui a chegada e a distância em linha reta. */
-  trajeto: {
-    distanciaKm: number;
-    destino: { cidade: string | null; uf: string | null; latitude: number | null; longitude: number | null };
-  } | null;
+  /** Serviço com trajeto: o endereço é a partida; aqui os destinos, na ordem, e a distância total em linha reta. */
+  trajeto: { distanciaKm: number; paradas: ParadaPedido[] } | null;
   criadoEm: string;
   contratadoEm: string | null;
   finalizadoEm: string | null;

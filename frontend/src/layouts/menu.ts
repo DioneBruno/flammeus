@@ -47,6 +47,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { label: "SERVIÇOS", type: "section", modulo: "servicos" },
   { label: "Painel", icon: "space_dashboard", route: "servicos.painel", modulo: "servicos" },
   { label: "Prestadores", icon: "engineering", route: "servicos.prestadores", modulo: "servicos" },
+  { label: "Clientes", icon: "groups", route: "servicos.clientes", modulo: "servicos" },
   { label: "Pedidos", icon: "assignment", route: "servicos.pedidos", modulo: "servicos" },
   { label: "Ocorrências", icon: "report", route: "servicos.ocorrencias", modulo: "servicos" },
   { label: "Avaliações", icon: "star", route: "servicos.avaliacoes", modulo: "servicos" },

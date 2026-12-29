@@ -43,11 +43,26 @@
           <a :href="linkMapa(t.endereco)" target="_blank" rel="noopener" class="text-primary">
             <q-icon name="place" class="q-mr-xs" />{{ enderecoCompleto(t.endereco) }}
           </a>
-          <trajeto-pedido v-if="t.trajeto" :trajeto="t.trajeto" :partida="pontoDe(t)" class="q-mt-xs" />
+          <trajeto-pedido
+            v-if="t.trajeto"
+            :trajeto="t.trajeto"
+            :partida="pontoDe(t)"
+            marcavel
+            com-situacao
+            :marcando="marcando"
+            class="q-mt-xs"
+            @marcar="(parada, status, motivo) => marcar(t, parada, status, motivo)"
+          />
+        </q-card-section>
+
+        <!-- Encerrado: os destinos e a situação de cada um, sem os dados de quem recebe. -->
+        <q-card-section v-else-if="t.trajeto" class="q-pt-none">
+          <trajeto-pedido :trajeto="t.trajeto" com-situacao />
         </q-card-section>
 
         <q-card-actions v-if="t.status === 'contratado'" class="q-px-md q-pb-md">
-          <q-btn color="secondary" text-color="primary" unelevated no-caps icon="done_all" label="Finalizei o serviço" class="full-width botao-grande" :loading="finalizando === t.uuid" @click="finalizar(t)" />
+          <q-btn color="secondary" text-color="primary" unelevated no-caps icon="done_all" label="Finalizei o serviço" class="full-width botao-grande" :loading="finalizando === t.uuid" :disable="faltaMarcar(t)" @click="finalizar(t)" />
+          <div v-if="faltaMarcar(t)" class="full-width text-center text-body2 text-grey-8 q-mt-sm">Marque todas as entregas para finalizar.</div>
         </q-card-actions>
       </q-card>
     </template>
@@ -63,6 +78,7 @@ import { confirmar } from "src/@modules/servicos/confirmar";
 import { formatarData, formatarTelefone, linkWhatsapp, soDigitos } from "src/@modules/servicos/formatar";
 import { enderecoCompleto, linkMapa, prestadorHttp } from "src/@modules/servicos/prestador.http";
 import type { Trabalho } from "src/@modules/servicos/prestador.http";
+import type { StatusParada } from "src/@modules/servicos/paradas";
 import { statusPedido } from "src/@modules/servicos/status";
 import type { Coordenadas } from "src/@modules/servicos/localizacao";
 
@@ -74,6 +90,26 @@ function pontoDe(t: Trabalho): Coordenadas | null {
 const trabalhos = ref<Trabalho[]>([]);
 const carregando = ref(true);
 const finalizando = ref("");
+/** Entrega sendo gravada. */
+const marcando = ref("");
+
+/** Com um destino só, finalizar já diz que entregou. */
+function faltaMarcar(t: Trabalho): boolean {
+  const paradas = t.trajeto?.paradas ?? [];
+  return paradas.length > 1 && paradas.some((p) => p.status === "pendente");
+}
+
+async function marcar(t: Trabalho, paradaUuid: string, status: StatusParada, motivo?: string) {
+  if (marcando.value) return;
+  marcando.value = paradaUuid;
+  try {
+    await prestadorHttp.marcarParada(t.uuid, paradaUuid, status, motivo);
+  } catch {
+    // o erro já foi mostrado; a lista abaixo traz a situação certa
+  }
+  await carregar();
+  marcando.value = "";
+}
 
 function rotuloStatus(status: string): string {
   if (status === "contratado") return "Em andamento";
