@@ -11,6 +11,9 @@ export const MSG_RUA_OBRIGATORIA = "Informe a rua";
 const JANELA_SEGUNDOS = 60 * 60;
 const LIMITE_HORA_PADRAO = 100;
 
+/** Serviços de mapas da empresa, na ordem em que são tentados. */
+export type GeocodificadoresDaEmpresa = (companyUuid: string) => Promise<Geocodificador[]>;
+
 /** Endereço do ponto como o formulário do app usa; a cidade vem da lista do IBGE. */
 export type EnderecoDoPonto = { cep: string; logradouro: string; bairro: string; cidade: Cidade | null };
 
@@ -45,26 +48,26 @@ async function primeiroQueAchar<T>(geocodificadores: Geocodificador[], buscar: (
 
 export class EnderecoDoPontoUsecase {
   constructor(
-    private readonly geocodificadores: Geocodificador[],
+    private readonly geocodificadores: GeocodificadoresDaEmpresa,
     private readonly limite: LimiteLocalizacao,
   ) {}
 
-  async execute(userUuid: string, lat: unknown, lng: unknown): Promise<EnderecoDoPonto | null> {
+  async execute(companyUuid: string, userUuid: string, lat: unknown, lng: unknown): Promise<EnderecoDoPonto | null> {
     const { latitude, longitude } = coordenadasValidas(lat, lng);
     if (latitude === null || longitude === null) throw new ApiError(MSG_COORDENADAS, 400);
     await this.limite.consumir(userUuid);
-    const achado = await primeiroQueAchar(this.geocodificadores, (g) => g.endereco({ latitude, longitude }));
+    const achado = await primeiroQueAchar(await this.geocodificadores(companyUuid), (g) => g.endereco({ latitude, longitude }));
     return achado && { ...achado, cidade: achado.cidade && cidadePorNome(achado.cidade.nome, achado.cidade.uf) };
   }
 }
 
 export class PontoDoEnderecoUsecase {
   constructor(
-    private readonly geocodificadores: Geocodificador[],
+    private readonly geocodificadores: GeocodificadoresDaEmpresa,
     private readonly limite: LimiteLocalizacao,
   ) {}
 
-  async execute(userUuid: string, body: any): Promise<LocalAchado | null> {
+  async execute(companyUuid: string, userUuid: string, body: any): Promise<LocalAchado | null> {
     const texto = (valor: unknown, maximo: number) => (typeof valor === "string" ? valor.trim().slice(0, maximo) : "");
     const cidade = cidadePorIbge(Number(body?.cidadeIbge));
     if (!cidade) throw new ApiError(MSG_CIDADE_INVALIDA, 400);
@@ -78,6 +81,6 @@ export class PontoDoEnderecoUsecase {
       cidade,
     };
     await this.limite.consumir(userUuid);
-    return primeiroQueAchar(this.geocodificadores, (g) => g.ponto(endereco));
+    return primeiroQueAchar(await this.geocodificadores(companyUuid), (g) => g.ponto(endereco));
   }
 }

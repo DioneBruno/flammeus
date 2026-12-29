@@ -52,6 +52,11 @@ export class ConfigServicos {
     return clientIdGoogle(await this.repository.buscar(companyUuid));
   }
 
+  /** Chave da busca de endereço no Google: a de servidor do ambiente ou, sem ela, a do Maps da empresa; `null` usa só o OpenStreetMap. */
+  async chaveGeocoding(companyUuid: string): Promise<string | null> {
+    return process.env.SERVICOS_GOOGLE_GEOCODING_KEY || (await this.repository.buscar(companyUuid))?.googleMapsKey || null;
+  }
+
   /**
    * `origem` (ex.: https://app.exemplo.com.br) é a do request, já validada como domínio da empresa pelo DominioMiddleware.
    * Com ela, ícones padrão, start_url e scope saem absolutos; sem ela, relativos.

@@ -122,7 +122,7 @@ Outras variáveis usadas pelo módulo (já existentes, agora também documentada
 | `REDIS_URL` | cache dos módulos, limites de SMS, limite do cadastro público, códigos de login e de confirmação de celular |
 | `SERVICOS_GOOGLE_CLIENT_ID` | Client ID do Google usado pelas empresas que não informam o próprio em Aparência (vazio e sem Client ID da empresa → login com Google desligado) |
 | `SERVICOS_GOOGLE_MAPS_KEY` | chave do Google Maps (Maps JavaScript API) usada pelas empresas que não informam a própria em Aparência (vazia e sem chave da empresa → o app usa o mapa do OpenStreetMap) |
-| `SERVICOS_GOOGLE_GEOCODING_KEY` | chave de servidor (Geocoding API) da busca de endereço; vazia → Nominatim/OpenStreetMap |
+| `SERVICOS_GOOGLE_GEOCODING_KEY` | chave de servidor (Geocoding API) da busca de endereço; vazia → `servico_config.google_maps_key` da empresa e, sem ela, Nominatim/OpenStreetMap |
 | `SERVICOS_LOCALIZACAO_LIMITE_HORA` | buscas de endereço por usuário por hora (padrão 100; acima → 429) |
 | `SERVICOS_NOMINATIM_USER_AGENT` | identificação enviada ao Nominatim (padrão `servicos-backend/1.0`) |
 
@@ -243,11 +243,13 @@ navegador, então a restrição é o que impede o uso por terceiros.
 ### Busca de endereço (Geocoding)
 
 Quem busca é o backend (`localizacao/`): o app só lê o GPS do aparelho (ou o pino do mapa) e chama
-`/servicos/app/localizacao`. Com `SERVICOS_GOOGLE_GEOCODING_KEY` usa a **Geocoding API** do Google; sem ela, ou se o
+`/servicos/app/localizacao`. Usa a **Geocoding API** do Google com `SERVICOS_GOOGLE_GEOCODING_KEY` ou,
+sem ela, com a chave do Maps da empresa (`servico_config.google_maps_key`); sem nenhuma, ou se o
 Google falhar ou não achar, usa o Nominatim/OpenStreetMap (erra mais em rua e bairro; no máximo uma consulta por
 segundo, somando todos os usuários).
 
-A chave é outra, e não a do mapa: o Google recusa chave restrita a sites em chamada de servidor. Ative a **Geocoding
+O recomendado é uma chave só para isto: o Google recusa chave restrita a sites em chamada de servidor, então a do mapa
+só serve aqui se não tiver essa restrição. Ative a **Geocoding
 API** no projeto, crie uma chave e **restrinja** ao IP do servidor e à Geocoding API. Ela nunca vai para o app. Os
 termos do Google pedem que resultados dele apareçam em mapa do Google: ao usar esta chave, configure também a do mapa.
 
