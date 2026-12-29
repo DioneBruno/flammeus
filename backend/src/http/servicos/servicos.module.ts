@@ -124,7 +124,7 @@ import { AtendimentosRepository } from "src/@modules/servicos/atendimentos/atend
 import { AppAtendimentosUsecase, PainelAtendimentosUsecase } from "src/@modules/servicos/atendimentos/atendimentos.usecases";
 import { NotificarAtendimento } from "src/@modules/servicos/atendimentos/notificarAtendimento";
 import { PainelConversasUsecase } from "src/@modules/servicos/conversas/painelConversas.usecase";
-import type { GeocodificadoresDaEmpresa } from "src/@modules/servicos/localizacao/localizacao.usecases";
+import type { Geocodificador } from "src/@modules/servicos/localizacao/geocodificador";
 import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincularPrestador.usecase";
 
 @Module({
@@ -201,20 +201,16 @@ import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincular
       }),
     ),
     {
-      // Google quando há chave; o OpenStreetMap fica de reserva (uma instância só, por causa da fila).
+      // Google quando há chave de servidor; o OpenStreetMap fica de reserva.
       provide: "ServicosGeocodificadores",
-      useFactory: (config: ConfigServicos): GeocodificadoresDaEmpresa => {
-        const osm = new GeocodificadorOsm();
-        return async (companyUuid) => {
-          const chave = await config.chaveGeocoding(companyUuid);
-          return chave ? [new GeocodificadorGoogle(chave), osm] : [osm];
-        };
+      useFactory: () => {
+        const chave = process.env.SERVICOS_GOOGLE_GEOCODING_KEY;
+        return [...(chave ? [new GeocodificadorGoogle(chave)] : []), new GeocodificadorOsm()];
       },
-      inject: [ConfigServicos],
     },
     ...[EnderecoDoPontoUsecase, PontoDoEnderecoUsecase].map((Usecase) => ({
       provide: Usecase,
-      useFactory: (g: GeocodificadoresDaEmpresa, hub: ConnectionHub) => new Usecase(g, new LimiteLocalizacao(hub.cache)),
+      useFactory: (g: Geocodificador[], hub: ConnectionHub) => new Usecase(g, new LimiteLocalizacao(hub.cache)),
       inject: ["ServicosGeocodificadores", ConnectionHub],
     })),
     {

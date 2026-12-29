@@ -6,7 +6,6 @@ export type Aparencia = {
   iconeArquivoUuid: string | null;
   iconeUrl: string | null;
   googleClientId: string | null;
-  googleMapsKey: string | null;
 };
 
 export type AparenciaInput = {
@@ -14,7 +13,6 @@ export type AparenciaInput = {
   corPrimaria: string;
   iconeArquivoUuid?: string | null;
   googleClientId?: string | null;
-  googleMapsKey?: string | null;
 };
 
 export class AparenciaHttp {

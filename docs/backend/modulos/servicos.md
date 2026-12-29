@@ -66,7 +66,7 @@ Google (`1793000001700..1793000001900`), 1 da imagem de categoria (`179300000200
 | `1793000001900-servico_config-google_client_id` | coluna `servico_config.google_client_id` |
 | `1793000002000-servico_categorias-imagem` | dono de arquivo `categoria` e coluna `servico_categorias.imagem_arquivo_uuid` |
 | `1793000002100-servico-arvore` | `servico_grupos`, `servico_servicos`, `servico_prestador_servicos`, coluna `servico_pedidos.servico_uuid` (NOT NULL); remove `servico_prestador_categorias`. **Falha de propósito** ("mapeie para serviços antes de migrar") se houver qualquer linha em `servico_pedidos` ou `servico_prestador_categorias` ativa: num banco com dados reais, mapeie as categorias antigas para serviços antes. `down` recria a tabela antiga vazia |
-| `1793000002800-servico_config-google_maps_key` | coluna `servico_config.google_maps_key` (`varchar(100)`, opcional) |
+| `1793000002800-servico_config-google_maps_key` | coluna `servico_config.google_maps_key` (`varchar(100)`, opcional; hoje sem uso: a chave vem só do ambiente) |
 | `1793000002900-create-servico_atendimentos` | `servico_atendimentos`, `servico_atendimento_mensagens` e `servico_pedidos.vinculado_por_uuid` |
 | `1793000002200-servico_pedidos-latitude-longitude` | colunas `servico_pedidos.latitude` e `longitude` (`numeric(9,6)`, opcionais) com CHECK: as duas ou nenhuma, dentro de ±90 / ±180 |
 | `1793000002300-create-servico_cidades` | `servico_cidades` (cidades atendidas com `poligonos` jsonb); única por empresa e `cidade_ibge` entre as ativas |
@@ -121,8 +121,8 @@ Outras variáveis usadas pelo módulo (já existentes, agora também documentada
 | `STORAGE_*` | S3 da mídia |
 | `REDIS_URL` | cache dos módulos, limites de SMS, limite do cadastro público, códigos de login e de confirmação de celular |
 | `SERVICOS_GOOGLE_CLIENT_ID` | Client ID do Google usado pelas empresas que não informam o próprio em Aparência (vazio e sem Client ID da empresa → login com Google desligado) |
-| `SERVICOS_GOOGLE_MAPS_KEY` | chave do Google Maps (Maps JavaScript API) usada pelas empresas que não informam a própria em Aparência (vazia e sem chave da empresa → o app usa o mapa do OpenStreetMap) |
-| `SERVICOS_GOOGLE_GEOCODING_KEY` | chave de servidor (Geocoding API) da busca de endereço; vazia → `servico_config.google_maps_key` da empresa e, sem ela, Nominatim/OpenStreetMap |
+| `SERVICOS_GOOGLE_MAPS_KEY` | chave do Google Maps (Maps JavaScript API) do mapa do app, para todas as empresas (vazia → o app usa o mapa do OpenStreetMap) |
+| `SERVICOS_GOOGLE_GEOCODING_KEY` | chave de servidor (Geocoding API) da busca de endereço; vazia → Nominatim/OpenStreetMap |
 | `SERVICOS_LOCALIZACAO_LIMITE_HORA` | buscas de endereço por usuário por hora (padrão 100; acima → 429) |
 | `SERVICOS_NOMINATIM_USER_AGENT` | identificação enviada ao Nominatim (padrão `servicos-backend/1.0`) |
 
@@ -229,10 +229,9 @@ do ambiente (`SERVICOS_GOOGLE_CLIENT_ID`).
 
 ### Google Maps (marcar o local do pedido)
 
-O mapa em que o cliente marca o local do serviço usa o Google Maps quando há chave: a da empresa
-(**painel → Serviços → Aparência → Chave do Google Maps**, formato `AIza` + 35 caracteres; inválida → 400
-"Chave do Google Maps inválida") ou, sem ela, `SERVICOS_GOOGLE_MAPS_KEY`. Ela chega ao app em
-`GET /servicos/publico/layout` (`googleMapsKey`). Sem nenhuma, ou se o script do Google não carregar, o app usa o
+O mapa em que o cliente marca o local do serviço usa o Google Maps quando há chave em
+`SERVICOS_GOOGLE_MAPS_KEY`, que vale para todas as empresas. Ela chega ao app em
+`GET /servicos/publico/layout` (`googleMapsKey`). Sem ela, ou se o script do Google não carregar, o app usa o
 mapa do OpenStreetMap (Leaflet).
 
 No Google Cloud Console: ative a **Maps JavaScript API** no projeto, crie uma **chave de API** em Credenciais e
@@ -243,13 +242,11 @@ navegador, então a restrição é o que impede o uso por terceiros.
 ### Busca de endereço (Geocoding)
 
 Quem busca é o backend (`localizacao/`): o app só lê o GPS do aparelho (ou o pino do mapa) e chama
-`/servicos/app/localizacao`. Usa a **Geocoding API** do Google com `SERVICOS_GOOGLE_GEOCODING_KEY` ou,
-sem ela, com a chave do Maps da empresa (`servico_config.google_maps_key`); sem nenhuma, ou se o
+`/servicos/app/localizacao`. Usa a **Geocoding API** do Google com `SERVICOS_GOOGLE_GEOCODING_KEY`; sem ela, ou se o
 Google falhar ou não achar, usa o Nominatim/OpenStreetMap (erra mais em rua e bairro; no máximo uma consulta por
 segundo, somando todos os usuários).
 
-O recomendado é uma chave só para isto: o Google recusa chave restrita a sites em chamada de servidor, então a do mapa
-só serve aqui se não tiver essa restrição. Ative a **Geocoding
+A chave é outra, e não a do mapa: o Google recusa chave restrita a sites em chamada de servidor. Ative a **Geocoding
 API** no projeto, crie uma chave e **restrinja** ao IP do servidor e à Geocoding API. Ela nunca vai para o app. Os
 termos do Google pedem que resultados dele apareçam em mapa do Google: ao usar esta chave, configure também a do mapa.
 
@@ -323,7 +320,7 @@ Todas com `uuid` PK, `company_uuid` (FK `auth_companies`, `ON DELETE CASCADE`), 
 | `servico_prestador_servicos` | serviços que o prestador faz (único `(prestador_uuid, servico_uuid)`); substitui `servico_prestador_categorias` |
 | `servico_prestador_cidades` | cidades atendidas (cidade por código IBGE, lista estática em `cidades/municipios.json`) |
 | `servico_arquivos` | toda mídia: `dono_tipo` (`pedido/portfolio/mensagem/foto_pessoa/icone_app/categoria`), `midia` (`foto/video/audio`), `path`, `mime`, `tamanho_bytes`, `duracao_segundos`, `confirmado` |
-| `servico_config` | aparência por empresa: nome do app, cor primária, ícone, `google_client_id` (nulo → usa `SERVICOS_GOOGLE_CLIENT_ID`), `google_maps_key` (nulo → usa `SERVICOS_GOOGLE_MAPS_KEY`) |
+| `servico_config` | aparência por empresa: nome do app, cor primária, ícone, `google_client_id` (nulo → usa `SERVICOS_GOOGLE_CLIENT_ID`), `google_maps_key` (sem uso) |
 | `servico_pedidos` | `cliente_uuid`, `servico_uuid` (o que foi pedido), `categoria_uuid` (derivada do serviço na criação; serve de filtro), `titulo`, `descricao`, `quando`, `endereco_*`, `latitude`/`longitude` (opcionais), `status`, `prestador_contratado_uuid`, `contratado_em`, `finalizado_em`, `cancelado_em`, `expira_em` |
 | `servico_avisos` | fila de ondas: único `(pedido_uuid, prestador_uuid)`, `liberar_em`, `enviado_em`, `canal`, `erro` |
 | `servico_conversas` | único `(pedido_uuid, prestador_uuid)`, `status` (`ativa/somente_leitura`), `ultima_mensagem_em` |

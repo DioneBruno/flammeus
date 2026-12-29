@@ -19,8 +19,8 @@ export type LayoutServicos = {
 /** Client ID salvo pela empresa ou, sem ele, o padrão do ambiente. */
 const clientIdGoogle = (config: { googleClientId: string | null } | null) => config?.googleClientId || process.env.SERVICOS_GOOGLE_CLIENT_ID || null;
 
-/** Chave do Maps JavaScript API da empresa ou, sem ela, a do ambiente; `null` faz o app usar o mapa do OpenStreetMap. */
-const chaveMapsGoogle = (config: { googleMapsKey: string | null } | null) => config?.googleMapsKey || process.env.SERVICOS_GOOGLE_MAPS_KEY || null;
+/** Chave do Maps JavaScript API, só do ambiente (a coluna `servico_config.google_maps_key` é ignorada); `null` faz o app usar o mapa do OpenStreetMap. */
+const chaveMapsGoogle = () => process.env.SERVICOS_GOOGLE_MAPS_KEY || null;
 
 export class ConfigServicos {
   constructor(
@@ -43,18 +43,13 @@ export class ConfigServicos {
       if (caminho) iconeUrl = await this.storage.generatePresignerUrl(caminho, URL_EXPIRA_EM_SEGUNDOS);
     }
     const googleClientId = clientIdGoogle(config);
-    const googleMapsKey = chaveMapsGoogle(config);
+    const googleMapsKey = chaveMapsGoogle();
     return { nomeApp, corPrimaria: config?.corPrimaria || COR_PRIMARIA_PADRAO, iconeUrl, googleClientId, googleMapsKey, limites: LIMITES_MIDIA };
   }
 
   /** Client ID do Google da empresa (ou o padrão do ambiente); `null` desliga o login com Google. */
   async googleClientId(companyUuid: string): Promise<string | null> {
     return clientIdGoogle(await this.repository.buscar(companyUuid));
-  }
-
-  /** Chave da busca de endereço no Google: a de servidor do ambiente ou, sem ela, a do Maps da empresa; `null` usa só o OpenStreetMap. */
-  async chaveGeocoding(companyUuid: string): Promise<string | null> {
-    return process.env.SERVICOS_GOOGLE_GEOCODING_KEY || (await this.repository.buscar(companyUuid))?.googleMapsKey || null;
   }
 
   /**

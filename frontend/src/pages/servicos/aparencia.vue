@@ -30,17 +30,6 @@
             lazy-rules
             no-error-icon
           />
-
-          <q-input
-            v-model="form.googleMapsKey"
-            label="Chave do Google Maps"
-            filled
-            maxlength="100"
-            hint="Mapa do Google para o cliente marcar o local do serviço (Maps JavaScript API). Deixe vazio para usar o padrão do sistema (ou o OpenStreetMap)."
-            :rules="[(v) => !v?.trim() || /^AIza[0-9A-Za-z_-]{35}$/.test(v.trim()) || 'Chave do Google Maps inválida']"
-            lazy-rules
-            no-error-icon
-          />
         </q-card-section>
         <q-card-actions align="right">
           <q-btn unelevated no-caps type="submit" color="primary" label="Salvar" />
@@ -61,13 +50,13 @@ export default defineComponent({
 
     const data = reactive({
       // A cor não aparece na tela (o app usa a da 7por7), mas a API exige: volta como veio.
-      form: { nomeApp: "", corPrimaria: "#1976D2", googleClientId: "", googleMapsKey: "" },
+      form: { nomeApp: "", corPrimaria: "#1976D2", googleClientId: "" },
     });
 
     async function carregar() {
       const a = await $service.buscarAparencia();
       if (!a) return;
-      data.form = { nomeApp: a.nomeApp, corPrimaria: a.corPrimaria, googleClientId: a.googleClientId ?? "", googleMapsKey: a.googleMapsKey ?? "" };
+      data.form = { nomeApp: a.nomeApp, corPrimaria: a.corPrimaria, googleClientId: a.googleClientId ?? "" };
     }
 
     async function salvar() {
@@ -75,10 +64,9 @@ export default defineComponent({
         nomeApp: data.form.nomeApp.trim(),
         corPrimaria: data.form.corPrimaria,
         googleClientId: data.form.googleClientId.trim() || null,
-        googleMapsKey: data.form.googleMapsKey.trim() || null,
       });
       if (salvo) {
-        data.form = { nomeApp: salvo.nomeApp, corPrimaria: salvo.corPrimaria, googleClientId: salvo.googleClientId ?? "", googleMapsKey: salvo.googleMapsKey ?? "" };
+        data.form = { nomeApp: salvo.nomeApp, corPrimaria: salvo.corPrimaria, googleClientId: salvo.googleClientId ?? "" };
       }
     }
 

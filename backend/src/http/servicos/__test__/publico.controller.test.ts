@@ -307,9 +307,9 @@ describe("PublicoController /servicos/publico", () => {
 
   test("ConfigServicosRepository.salvar faz upsert", async () => {
     const repository = new ConfigServicosRepository(new ConnectionHub({ database: dataSource }));
-    await repository.salvar(EMPRESA, { nomeApp: "A", corPrimaria: "#112233", iconeArquivoUuid: null, googleClientId: null, googleMapsKey: null });
-    await repository.salvar(EMPRESA, { nomeApp: "B", corPrimaria: null, iconeArquivoUuid: null, googleClientId: null, googleMapsKey: `AIza${"k".repeat(35)}` });
-    expect(await repository.buscar(EMPRESA)).toEqual({ nomeApp: "B", corPrimaria: null, iconeArquivoUuid: null, googleClientId: null, googleMapsKey: `AIza${"k".repeat(35)}` });
+    await repository.salvar(EMPRESA, { nomeApp: "A", corPrimaria: "#112233", iconeArquivoUuid: null, googleClientId: null });
+    await repository.salvar(EMPRESA, { nomeApp: "B", corPrimaria: null, iconeArquivoUuid: null, googleClientId: null });
+    expect(await repository.buscar(EMPRESA)).toEqual({ nomeApp: "B", corPrimaria: null, iconeArquivoUuid: null, googleClientId: null });
     expect(await repository.buscar(OUTRA)).toBeNull();
   });
 

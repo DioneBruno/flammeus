@@ -2,7 +2,6 @@ import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { AppLocalizacaoController } from "src/http/servicos/appLocalizacao.controller";
 import { GlobalErrorFilter } from "src/http/shared/globalErrorFilter";
-import { ConfigServicos } from "../../config/configServicos";
 import { GeocodificadorGoogle } from "../geocodificadorGoogle";
 import { GeocodificadorOsm } from "../geocodificadorOsm";
 import { EnderecoDoPontoUsecase, LimiteLocalizacao, PontoDoEnderecoUsecase } from "../localizacao.usecases";
@@ -49,7 +48,7 @@ describe("/servicos/app/localizacao", () => {
       controllers: [AppLocalizacaoController],
       providers: [EnderecoDoPontoUsecase, PontoDoEnderecoUsecase].map((U) => ({
         provide: U,
-        useValue: new U(() => Promise.resolve(geocodificadores), new LimiteLocalizacao(cache)),
+        useValue: new U(geocodificadores, new LimiteLocalizacao(cache)),
       })),
     }).compile();
     app = modulo.createNestApplication();
@@ -152,27 +151,5 @@ describe("/servicos/app/localizacao", () => {
     const inicio = Date.now();
     await Promise.all([1, 2, 3].map(() => g.endereco(PONTO)));
     expect(Date.now() - inicio).toBeGreaterThanOrEqual(95);
-  });
-});
-
-describe("chave da busca de endereço no Google", () => {
-  const config = (googleMapsKey: string | null) => {
-    const buscar = jest.fn((_empresa: string) => Promise.resolve({ googleMapsKey }));
-    return { buscar, servico: new ConfigServicos({ buscar } as any, {} as any, {} as any) };
-  };
-  const anterior = process.env.SERVICOS_GOOGLE_GEOCODING_KEY;
-  afterEach(() => {
-    if (anterior === undefined) delete process.env.SERVICOS_GOOGLE_GEOCODING_KEY;
-    else process.env.SERVICOS_GOOGLE_GEOCODING_KEY = anterior;
-  });
-
-  test("a do ambiente vem primeiro; sem ela, a do Maps da empresa; sem nenhuma, null", async () => {
-    process.env.SERVICOS_GOOGLE_GEOCODING_KEY = "do-ambiente";
-    expect(await config("da-empresa").servico.chaveGeocoding("e1")).toBe("do-ambiente");
-    process.env.SERVICOS_GOOGLE_GEOCODING_KEY = "";
-    const { buscar, servico } = config("da-empresa");
-    expect(await servico.chaveGeocoding("e1")).toBe("da-empresa");
-    expect(buscar).toHaveBeenCalledWith("e1");
-    expect(await config(null).servico.chaveGeocoding("e1")).toBeNull();
   });
 });
