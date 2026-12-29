@@ -1065,7 +1065,10 @@ async function sugestaoDoPonto(
   atendida: Cidade | undefined,
   anterior: EnderecoDigitado | null,
 ): Promise<Partial<EnderecoDigitado>> {
-  const achado = await enderecoDoPonto(ponto).catch(() => null);
+  const achado = await enderecoDoPonto(
+    ponto,
+    marca.googleMapsKey,
+  ).catch(() => null);
   const cidadeDoPonto = atendida ?? (await cidadePeloNome(achado?.cidade));
   // Só ajustou o pino na mesma rua: o número e o complemento já digitados continuam.
   const mesmaRua =

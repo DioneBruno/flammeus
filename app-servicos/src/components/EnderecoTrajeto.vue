@@ -102,12 +102,14 @@ import {
   type EnderecoDigitado,
   type EnderecoLocalizado,
 } from "src/@modules/servicos/geocodificar";
+import { useMarcaStore } from "src/stores/marca";
 
 export type EnderecoEscolhido = EnderecoLocalizado & {
   endereco: EnderecoDigitado;
 };
 
 const $q = useQuasar();
+const marca = useMarcaStore();
 const aberto = ref(false);
 const buscando = ref(false);
 const titulo = ref("");
@@ -207,7 +209,7 @@ async function localizar() {
   const minha = resolver;
   buscando.value = true;
   try {
-    const achado = await localizarEndereco(endereco);
+    const achado = await localizarEndereco(endereco, marca.googleMapsKey);
     // Fechou (ou reabriu) enquanto a busca respondia.
     if (!minha || minha !== resolver) return;
     if (!achado)

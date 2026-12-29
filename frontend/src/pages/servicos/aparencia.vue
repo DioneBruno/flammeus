@@ -36,7 +36,7 @@
             label="Chave do Google Maps"
             filled
             maxlength="100"
-            hint="Mapa do Google para o cliente marcar o local do serviço (Maps JavaScript API). Deixe vazio para usar o padrão do sistema (ou o OpenStreetMap)."
+            hint="Mapa do Google para o cliente marcar o local do serviço e preencher o endereço (ative a Maps JavaScript API e a Geocoding API). Deixe vazio para usar o padrão do sistema (ou o OpenStreetMap)."
             :rules="[(v) => !v?.trim() || /^AIza[0-9A-Za-z_-]{35}$/.test(v.trim()) || 'Chave do Google Maps inválida']"
             lazy-rules
             no-error-icon

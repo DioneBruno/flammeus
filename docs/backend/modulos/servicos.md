@@ -121,7 +121,7 @@ Outras variáveis usadas pelo módulo (já existentes, agora também documentada
 | `STORAGE_*` | S3 da mídia |
 | `REDIS_URL` | cache dos módulos, limites de SMS, limite do cadastro público, códigos de login e de confirmação de celular |
 | `SERVICOS_GOOGLE_CLIENT_ID` | Client ID do Google usado pelas empresas que não informam o próprio em Aparência (vazio e sem Client ID da empresa → login com Google desligado) |
-| `SERVICOS_GOOGLE_MAPS_KEY` | chave do Google Maps (Maps JavaScript API) usada pelas empresas que não informam a própria em Aparência (vazia e sem chave da empresa → o app usa o mapa do OpenStreetMap) |
+| `SERVICOS_GOOGLE_MAPS_KEY` | chave do Google Maps (Maps JavaScript API e Geocoding API) usada pelas empresas que não informam a própria em Aparência (vazia e sem chave da empresa → o app usa o mapa do OpenStreetMap) |
 
 Os limites de mídia também chegam ao app em `GET /servicos/publico/layout`.
 
@@ -232,9 +232,14 @@ O mapa em que o cliente marca o local do serviço usa o Google Maps quando há c
 `GET /servicos/publico/layout` (`googleMapsKey`). Sem nenhuma, ou se o script do Google não carregar, o app usa o
 mapa do OpenStreetMap (Leaflet).
 
-No Google Cloud Console: ative a **Maps JavaScript API** no projeto, crie uma **chave de API** em Credenciais e
+A mesma chave, pela **Geocoding API**, preenche o endereço (rua, bairro, CEP e cidade) do ponto marcado no mapa e
+acha o ponto do endereço digitado. Sem
+chave, ou se o Google falhar (ex.: Geocoding API não ativada), o app usa o Nominatim/OpenStreetMap, que erra mais em
+bairro e rua.
+
+No Google Cloud Console: ative a **Maps JavaScript API** e a **Geocoding API** no projeto, crie uma **chave de API** em Credenciais e
 **restrinja** a chave a sites (referenciadores HTTP: o domínio do app de cada empresa, ex.
-`https://app.umtrampo.com.br/*`; em dev, `http://localhost:9100/*`) e à API Maps JavaScript. A chave fica visível no
+`https://app.umtrampo.com.br/*`; em dev, `http://localhost:9100/*`) e às APIs Maps JavaScript e Geocoding. A chave fica visível no
 navegador, então a restrição é o que impede o uso por terceiros.
 
 ### Rotas
