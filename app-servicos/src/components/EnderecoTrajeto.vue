@@ -21,17 +21,14 @@
                 : "Informe o endereço e depois confirme o ponto no mapa."
             }}
           </div>
-          <q-linear-progress
-            v-if="preenchendo"
-            indeterminate
-            color="primary"
-          />
+          <q-linear-progress v-if="preenchendo" indeterminate color="primary" />
           <campo-cep v-model="form.cep" @achado="preencherPeloCep" />
           <seletor-cidade
             v-model="form.cidade"
             :rules="[(v: unknown) => !!v || 'Escolha a cidade']"
           />
           <q-input
+            clearable
             v-model="form.logradouro"
             outlined
             label="Rua"
@@ -42,6 +39,7 @@
           <div class="row q-col-gutter-sm">
             <div class="col-5">
               <q-input
+                clearable
                 ref="campoNumero"
                 v-model="form.numero"
                 outlined
@@ -51,6 +49,7 @@
             </div>
             <div class="col-7">
               <q-input
+                clearable
                 v-model="form.complemento"
                 outlined
                 label="Complemento"
@@ -59,6 +58,7 @@
             </div>
           </div>
           <q-input
+            clearable
             v-model="form.bairro"
             outlined
             label="Bairro"
