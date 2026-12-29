@@ -168,6 +168,7 @@
         <div class="column q-gutter-y-md">
           <q-input
             v-model="descricao"
+            clearable
             outlined
             autogrow
             stack-label
@@ -573,6 +574,7 @@
           <q-input
             v-if="pulaDetalhes"
             v-model="descricao"
+            clearable
             outlined
             autogrow
             stack-label
