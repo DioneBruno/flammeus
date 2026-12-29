@@ -675,7 +675,7 @@ import type { MidiaPendente } from "src/@modules/servicos/arquivo.http";
 import { useCatalogoStore } from "src/stores/catalogo";
 import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
 import type { EnderecoDoCep } from "src/@modules/servicos/cep";
-import { cidadeHttp, type Cidade } from "src/@modules/servicos/cidade.http";
+import type { Cidade } from "src/@modules/servicos/cidade.http";
 import { formatarSegundos, liberarMidia } from "src/@modules/servicos/midia";
 import { pedidoHttp } from "src/@modules/servicos/pedido.http";
 import {
@@ -1065,11 +1065,8 @@ async function sugestaoDoPonto(
   atendida: Cidade | undefined,
   anterior: EnderecoDigitado | null,
 ): Promise<Partial<EnderecoDigitado>> {
-  const achado = await enderecoDoPonto(
-    ponto,
-    marca.googleMapsKey,
-  ).catch(() => null);
-  const cidadeDoPonto = atendida ?? (await cidadePeloNome(achado?.cidade));
+  const achado = await enderecoDoPonto(ponto).catch(() => null);
+  const cidadeDoPonto = atendida ?? achado?.cidade;
   // Só ajustou o pino na mesma rua: o número e o complemento já digitados continuam.
   const mesmaRua =
     !!achado?.logradouro && achado.logradouro === anterior?.logradouro;
@@ -1081,15 +1078,6 @@ async function sugestaoDoPonto(
     numero: mesmaRua ? anterior.numero : "",
     complemento: mesmaRua ? anterior.complemento : "",
   };
-}
-
-/** O mapa não informa o código do IBGE: acha a cidade pelo nome e pela UF. */
-async function cidadePeloNome(
-  c: { nome: string; uf: string } | null | undefined,
-): Promise<Cidade | null> {
-  if (!c) return null;
-  const lista = await cidadeHttp.buscar(c.nome).catch(() => []);
-  return lista.find((x) => x.nome === c.nome && x.uf === c.uf) ?? null;
 }
 
 async function abrirMapaChegada() {

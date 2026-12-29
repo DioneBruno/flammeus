@@ -117,35 +117,9 @@ export interface BibliotecaMapsGoogle {
   SymbolPath: Record<"CIRCLE", number>;
 }
 
-export interface ComponenteEnderecoGoogle {
-  long_name: string;
-  short_name: string;
-  types: string[];
-}
-
-export interface ResultadoGeocoderGoogle {
-  types: string[];
-  address_components: ComponenteEnderecoGoogle[];
-  geometry: { location: LatLngGoogle };
-  /** O Google não achou exatamente o que foi pedido e devolveu algo parecido. */
-  partial_match?: boolean;
-}
-
-/** Busca pelo ponto ou pelo texto do endereço. */
-export type PedidoGeocoderGoogle =
-  | { location: { lat: number; lng: number } }
-  | { address: string; componentRestrictions: { country: string } };
-
-interface BibliotecaGeocodingGoogle {
-  Geocoder: new () => {
-    geocode(pedido: PedidoGeocoderGoogle): Promise<{ results: ResultadoGeocoderGoogle[] }>;
-  };
-}
-
 interface GoogleMapsGlobal {
   maps?: {
     importLibrary?(nome: "maps" | "marker"): Promise<Partial<BibliotecaMapsGoogle>>;
-    importLibrary?(nome: "geocoding"): Promise<Partial<BibliotecaGeocodingGoogle>>;
     ControlPosition?: BibliotecaMapsGoogle["ControlPosition"];
     SymbolPath?: BibliotecaMapsGoogle["SymbolPath"];
   };
@@ -199,18 +173,6 @@ export function carregarGoogleMaps(chave: string): Promise<BibliotecaMapsGoogle>
   });
   carregandoMaps = { chave, promessa };
   return promessa;
-}
-
-/**
- * Busca de endereço no Google, do resultado mais exato para o mais amplo (a chave precisa da Geocoding API ativada).
- * Rejeita se o Google não respondeu, recusou a chave ou não achou nada.
- */
-export async function geocodificarNoGoogle(chave: string, pedido: PedidoGeocoderGoogle): Promise<ResultadoGeocoderGoogle[]> {
-  await carregarGoogleMaps(chave);
-  const biblioteca = await googleGlobal()?.maps?.importLibrary?.("geocoding");
-  if (!biblioteca?.Geocoder) throw new Error("Não foi possível carregar a busca de endereço do Google.");
-  const { results } = await new biblioteca.Geocoder().geocode(pedido);
-  return results;
 }
 
 /** Avisa quando o Google recusar a chave (o mapa fica cinza com erro); devolve a função que cancela o aviso. */

@@ -103,6 +103,10 @@ import { PainelOcorrenciasUsecase } from "src/@modules/servicos/ocorrencias/ocor
 import { AparenciaUsecase, IconeAppUsecase } from "src/@modules/servicos/config/aparencia.usecases";
 
 import { AppConversasController } from "./appConversas.controller";
+import { AppLocalizacaoController } from "./appLocalizacao.controller";
+import { GeocodificadorGoogle } from "src/@modules/servicos/localizacao/geocodificadorGoogle";
+import { GeocodificadorOsm } from "src/@modules/servicos/localizacao/geocodificadorOsm";
+import { EnderecoDoPontoUsecase, LimiteLocalizacao, PontoDoEnderecoUsecase } from "src/@modules/servicos/localizacao/localizacao.usecases";
 import { ConversasRepository } from "src/@modules/servicos/conversas/conversas.repository";
 import { EmailAgrupado } from "src/@modules/servicos/conversas/emailAgrupado";
 import { NotificarMensagem } from "src/@modules/servicos/conversas/notificarMensagem";
@@ -120,6 +124,7 @@ import { AtendimentosRepository } from "src/@modules/servicos/atendimentos/atend
 import { AppAtendimentosUsecase, PainelAtendimentosUsecase } from "src/@modules/servicos/atendimentos/atendimentos.usecases";
 import { NotificarAtendimento } from "src/@modules/servicos/atendimentos/notificarAtendimento";
 import { PainelConversasUsecase } from "src/@modules/servicos/conversas/painelConversas.usecase";
+import type { Geocodificador } from "src/@modules/servicos/localizacao/geocodificador";
 import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincularPrestador.usecase";
 
 @Module({
@@ -136,6 +141,7 @@ import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincular
     AppPedidosController,
     AppConversasController,
     AppAtendimentosController,
+    AppLocalizacaoController,
   ],
   providers: [
     ServicosCron,
@@ -194,6 +200,19 @@ import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincular
         inject: [CidadesAtendidasRepository],
       }),
     ),
+    {
+      // Google quando há chave de servidor; o OpenStreetMap fica de reserva.
+      provide: "ServicosGeocodificadores",
+      useFactory: () => {
+        const chave = process.env.SERVICOS_GOOGLE_GEOCODING_KEY;
+        return [...(chave ? [new GeocodificadorGoogle(chave)] : []), new GeocodificadorOsm()];
+      },
+    },
+    ...[EnderecoDoPontoUsecase, PontoDoEnderecoUsecase].map((Usecase) => ({
+      provide: Usecase,
+      useFactory: (g: Geocodificador[], hub: ConnectionHub) => new Usecase(g, new LimiteLocalizacao(hub.cache)),
+      inject: ["ServicosGeocodificadores", ConnectionHub],
+    })),
     {
       provide: CriarPedidoUsecase,
       useFactory: (r: PedidosRepository, localizar: LocalizarCidadeUsecase) => new CriarPedidoUsecase(r, localizar),
@@ -364,6 +383,6 @@ export class ServicosModule implements NestModule {
     consumer.apply(DominioMiddleware, ModuloServicosMiddleware).forRoutes(PublicoController);
     consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloServicosMiddleware).forRoutes(PainelCadastrosController, PainelPrestadoresController, PainelOperacaoController, PainelAtendimentosController);
     // Externo permitido: sem InternoMiddleware.
-    consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController, AppConversasController, AppAtendimentosController);
+    consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController, AppConversasController, AppAtendimentosController, AppLocalizacaoController);
   }
 }

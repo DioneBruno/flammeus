@@ -31,4 +31,10 @@ export function cidadePorIbge(ibge: number): Cidade | null {
   return porIbge.get(ibge) ?? null;
 }
 
+/** Cidade pelo nome exato (sem diferenciar acento e caixa) e pela UF. */
+export function cidadePorNome(nome: string, uf: string): Cidade | null {
+  const chave = normalizar(nome);
+  return indice.find((i) => i.chave === chave && i.cidade.uf === uf)?.cidade ?? null;
+}
+
 export const TOTAL_CIDADES = cidades.length;

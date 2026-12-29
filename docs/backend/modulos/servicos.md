@@ -121,7 +121,10 @@ Outras variáveis usadas pelo módulo (já existentes, agora também documentada
 | `STORAGE_*` | S3 da mídia |
 | `REDIS_URL` | cache dos módulos, limites de SMS, limite do cadastro público, códigos de login e de confirmação de celular |
 | `SERVICOS_GOOGLE_CLIENT_ID` | Client ID do Google usado pelas empresas que não informam o próprio em Aparência (vazio e sem Client ID da empresa → login com Google desligado) |
-| `SERVICOS_GOOGLE_MAPS_KEY` | chave do Google Maps (Maps JavaScript API e Geocoding API) usada pelas empresas que não informam a própria em Aparência (vazia e sem chave da empresa → o app usa o mapa do OpenStreetMap) |
+| `SERVICOS_GOOGLE_MAPS_KEY` | chave do Google Maps (Maps JavaScript API) usada pelas empresas que não informam a própria em Aparência (vazia e sem chave da empresa → o app usa o mapa do OpenStreetMap) |
+| `SERVICOS_GOOGLE_GEOCODING_KEY` | chave de servidor (Geocoding API) da busca de endereço; vazia → Nominatim/OpenStreetMap |
+| `SERVICOS_LOCALIZACAO_LIMITE_HORA` | buscas de endereço por usuário por hora (padrão 100; acima → 429) |
+| `SERVICOS_NOMINATIM_USER_AGENT` | identificação enviada ao Nominatim (padrão `servicos-backend/1.0`) |
 
 Os limites de mídia também chegam ao app em `GET /servicos/publico/layout`.
 
@@ -232,15 +235,21 @@ O mapa em que o cliente marca o local do serviço usa o Google Maps quando há c
 `GET /servicos/publico/layout` (`googleMapsKey`). Sem nenhuma, ou se o script do Google não carregar, o app usa o
 mapa do OpenStreetMap (Leaflet).
 
-A mesma chave, pela **Geocoding API**, preenche o endereço (rua, bairro, CEP e cidade) do ponto marcado no mapa e
-acha o ponto do endereço digitado. Sem
-chave, ou se o Google falhar (ex.: Geocoding API não ativada), o app usa o Nominatim/OpenStreetMap, que erra mais em
-bairro e rua.
-
-No Google Cloud Console: ative a **Maps JavaScript API** e a **Geocoding API** no projeto, crie uma **chave de API** em Credenciais e
+No Google Cloud Console: ative a **Maps JavaScript API** no projeto, crie uma **chave de API** em Credenciais e
 **restrinja** a chave a sites (referenciadores HTTP: o domínio do app de cada empresa, ex.
-`https://app.umtrampo.com.br/*`; em dev, `http://localhost:9100/*`) e às APIs Maps JavaScript e Geocoding. A chave fica visível no
+`https://app.umtrampo.com.br/*`; em dev, `http://localhost:9100/*`) e à API Maps JavaScript. A chave fica visível no
 navegador, então a restrição é o que impede o uso por terceiros.
+
+### Busca de endereço (Geocoding)
+
+Quem busca é o backend (`localizacao/`): o app só lê o GPS do aparelho (ou o pino do mapa) e chama
+`/servicos/app/localizacao`. Com `SERVICOS_GOOGLE_GEOCODING_KEY` usa a **Geocoding API** do Google; sem ela, ou se o
+Google falhar ou não achar, usa o Nominatim/OpenStreetMap (erra mais em rua e bairro; no máximo uma consulta por
+segundo, somando todos os usuários).
+
+A chave é outra, e não a do mapa: o Google recusa chave restrita a sites em chamada de servidor. Ative a **Geocoding
+API** no projeto, crie uma chave e **restrinja** ao IP do servidor e à Geocoding API. Ela nunca vai para o app. Os
+termos do Google pedem que resultados dele apareçam em mapa do Google: ao usar esta chave, configure também a do mapa.
 
 ### Rotas
 
@@ -447,6 +456,8 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `GET /arquivos/:uuid/url` | URL assinada de leitura (checa quem pode ver) |
 | `POST /pedidos` | cliente cria: `{ servicoUuid, titulo?, descricao?, quando?, endereco: { cidadeIbge?, bairro?, cep?, ..., latitude?, longitude? }, arquivosUuids? }` → 201 `{ uuid }`. Latitude e longitude são opcionais, as duas ou nenhuma (número ou texto com ponto/vírgula), dentro de ±90 / ±180 e gravadas com 6 casas; senão 400 "Localização inválida". Com elas, a cidade vem do perímetro e o bairro é opcional (ver "Cidade pelo perímetro"); sem elas, `cidadeIbge` e `bairro` são obrigatórios |
 | `GET /pedidos/cidade-do-local?latitude=&longitude=` | `{ cidade: { ibge, nome, uf } \| null }`: a cidade atendida cujo perímetro contém o ponto (o app mostra antes de enviar) |
+| `GET /localizacao/endereco?latitude=&longitude=` | `{ endereco: { cep, logradouro, bairro, cidade: { ibge, nome, uf } \| null } \| null }`: endereço do ponto (o que não se sabe vem vazio; o número nunca vem). 400 "Localização inválida"; 429; 502 se nenhum serviço de mapas respondeu |
+| `POST /localizacao/ponto` | `{ cidadeIbge, logradouro, numero?, bairro?, cep? }` → 200 `{ local: { ponto: { latitude, longitude }, achouRua } \| null }`; `achouRua: false` quando o ponto é só o do bairro ou da cidade. 400 "Cidade inválida" / "Informe a rua"; 429; 502 |
 | `GET /pedidos/meus` | pedidos do cliente (traz `servicoUuid` e `servicoNome` planos, mais `categoriaNome`) |
 | `GET /pedidos/:uuid` | detalhe do cliente: pedido (com `servicoUuid`/`servicoNome` planos e `categoriaUuid`/`categoriaNome`), `arquivos` e `interessados`; cada interessado traz `prestadorUuid`, `nome`, **`descricao`**, `fotoUrl` (URL assinada ou `null`), `notaMedia`, `avaliacoesQtd`, `conversaUuid`, **`portfolioUuids`** (fotos do portfólio) e **`comentarios`** (até 3 últimos não ocultos: `nota`, `comentario`, `criadaEm`) |
 | `POST /pedidos/:uuid/cancelar` | só `aberto` |
