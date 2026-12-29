@@ -73,7 +73,7 @@
             flat
             no-caps
             color="primary"
-            :label="completando ? 'Pular' : 'Cancelar'"
+            :label="completando && !editando ? 'Pular' : 'Cancelar'"
           />
           <q-btn
             type="submit"
@@ -113,6 +113,8 @@ const buscando = ref(false);
 const titulo = ref("");
 /** O ponto já foi marcado no mapa: o formulário só completa o endereço, sem procurar outro ponto. */
 const completando = ref(false);
+/** Completando um endereço que já tinha sido informado: desistir mantém o de antes. */
+const editando = ref(false);
 /** Esperando o endereço do ponto para preencher os campos. */
 const preenchendo = ref(false);
 const campoNumero = ref<QInput | null>(null);
@@ -138,14 +140,19 @@ function preencher(inicial: Partial<EnderecoDigitado> | null) {
   });
 }
 
+/** O "x" de limpar do campo deixa o valor null. */
+function texto(valor: string | null): string {
+  return valor?.trim() ?? "";
+}
+
 function digitado(cidade: Cidade): EnderecoDigitado {
   return {
-    cep: form.cep,
+    cep: texto(form.cep),
     cidade,
-    logradouro: form.logradouro.trim(),
-    numero: form.numero.trim(),
-    complemento: form.complemento.trim(),
-    bairro: form.bairro.trim(),
+    logradouro: texto(form.logradouro),
+    numero: texto(form.numero),
+    complemento: texto(form.complemento),
+    bairro: texto(form.bairro),
   };
 }
 
@@ -156,6 +163,7 @@ function abrir(
 ): Promise<EnderecoEscolhido | null> {
   titulo.value = rotulo;
   completando.value = false;
+  editando.value = false;
   preenchendo.value = false;
   preencher(inicial);
   aberto.value = true;
@@ -164,13 +172,18 @@ function abrir(
   });
 }
 
-/** Completa o endereço de um ponto já marcado, preenchido quando `busca` responder; resolve com ele, ou null se a pessoa pulou. */
+/**
+ * Completa o endereço de um ponto já marcado, preenchido quando `busca` responder; resolve com ele, ou null se a
+ * pessoa pulou. `editar`: o endereço já tinha sido informado (o botão vira "Cancelar").
+ */
 function completar(
   rotulo: string,
   busca: Promise<Partial<EnderecoDigitado> | null>,
+  editar = false,
 ): Promise<EnderecoDigitado | null> {
   titulo.value = rotulo;
   completando.value = true;
+  editando.value = editar;
   preenchendo.value = true;
   preencher(null);
   aberto.value = true;

@@ -497,16 +497,30 @@
                   @click="abrirMapa"
                 />
               </div>
-              <q-btn
-                v-if="local.latitude || local.longitude"
-                flat
-                dense
-                no-caps
-                color="grey-8"
-                icon="close"
-                label="Limpar"
-                @click="limparLocal"
-              />
+              <div class="row q-gutter-x-md">
+                <q-btn
+                  v-if="coordenadas && cidadeDoLocal !== null"
+                  flat
+                  dense
+                  no-caps
+                  color="primary"
+                  icon="edit"
+                  :label="
+                    enderecoPartida ? 'Editar endereço' : 'Informar endereço'
+                  "
+                  @click="editarEndereco"
+                />
+                <q-btn
+                  v-if="local.latitude || local.longitude"
+                  flat
+                  dense
+                  no-caps
+                  color="grey-8"
+                  icon="close"
+                  label="Limpar"
+                  @click="limparLocal"
+                />
+              </div>
               <div v-if="coordenadas" class="q-mt-sm">
                 <div v-if="enderecoPartida">
                   <q-icon name="home" class="q-mr-xs" />{{
@@ -1057,6 +1071,21 @@ async function abrirMapa() {
       "Complete o endereço",
       sugestaoDoPonto(ponto, atendida, anterior),
     )) ?? null;
+}
+
+/** Corrige o endereço do ponto já marcado (que não muda); se a pessoa desistir, fica o de antes. */
+async function editarEndereco() {
+  const ponto = coordenadas.value;
+  if (!ponto) return;
+  const atual = enderecoPartida.value;
+  const editado = await dialogoEndereco.value?.completar(
+    atual ? "Editar endereço" : "Complete o endereço",
+    atual
+      ? Promise.resolve(atual)
+      : sugestaoDoPonto(ponto, cidadeDoLocal.value ?? undefined, null),
+    !!atual,
+  );
+  if (editado) enderecoPartida.value = editado;
 }
 
 /** Endereço do ponto para o formulário; sem resposta do mapa, só a cidade atendida (se houver). */
