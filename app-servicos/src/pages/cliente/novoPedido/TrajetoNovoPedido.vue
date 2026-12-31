@@ -62,6 +62,7 @@
           no-caps
           color="primary"
           icon="map"
+          :icon-right="coordenadas ? 'edit' : undefined"
           :label="coordenadas ? 'Ajustar' : 'No mapa'"
           class="full-width botao-grande"
           @click="emit('abrirMapaPartida')"
@@ -161,6 +162,7 @@
           no-caps
           color="primary"
           icon="map"
+          :icon-right="destino ? 'edit' : undefined"
           :label="destino ? 'Ajustar' : 'No mapa'"
           class="full-width botao-grande"
           @click="abrirMapaChegada"
