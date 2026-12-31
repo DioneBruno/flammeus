@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import type { LocalEscolhido } from "src/@modules/servicos/geocodificar";
-import { localSalvoHttp, type LocalSalvo } from "src/@modules/servicos/localSalvo.http";
+import { localSalvoHttp, type LocalRecente, type LocalSalvo } from "src/@modules/servicos/localSalvo.http";
 
 /** Muda ao sair da conta: a resposta pedida por uma conta não entra na lista de outra. */
 let conta = 0;
@@ -24,9 +24,15 @@ export const useLocaisSalvosStore = defineStore("locaisSalvos", {
   state: () => ({
     /** null enquanto não carregou. */
     locais: null as LocalSalvo[] | null,
+    /** Últimos locais usados em pedidos, sem os que já estavam salvos. */
+    usados: [] as LocalRecente[],
   }),
 
   getters: {
+    /** Some da lista o que a pessoa acabou de salvar. */
+    recentes(): LocalRecente[] {
+      return this.usados.filter((x) => !this.jaSalvo(x));
+    },
     jaSalvo:
       (s) =>
       (local: LocalEscolhido): boolean =>
@@ -38,8 +44,11 @@ export const useLocaisSalvosStore = defineStore("locaisSalvos", {
     async carregar(): Promise<void> {
       const minha = versao;
       const minhaConta = conta;
-      const locais = await localSalvoHttp.listar();
-      if (minha === versao) this.locais = emOrdem(locais);
+      const { locais, recentes } = await localSalvoHttp.listar();
+      if (minha === versao) {
+        this.locais = emOrdem(locais);
+        this.usados = recentes;
+      }
       // Algo mudou durante a busca e ainda não há lista: busca de novo, para não ficar esperando à toa.
       else if (minhaConta === conta && !this.locais) await this.carregar();
     },
@@ -74,6 +83,7 @@ export const useLocaisSalvosStore = defineStore("locaisSalvos", {
       conta++;
       versao++;
       this.locais = null;
+      this.usados = [];
     },
   },
 });

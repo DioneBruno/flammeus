@@ -87,3 +87,15 @@ Rua A, 120 · Centro                  Casa                             ⋮
 ## Fica para quem programar
 
 Textos menores, ícones, espaçamentos e a divisão interna dos arquivos, seguindo os padrões atuais.
+
+## Complemento: usados recentemente
+
+Situação: aprovado em 2026-12-31.
+
+A janela "Salvos" mostra também os **10 últimos locais usados** nos pedidos do cliente, para ele não precisar salvar antes.
+
+- Saem dos pedidos já feitos (local do serviço, partida, chegada e destinos), do mais novo para o mais antigo. Descartado:
+  salvar sozinho cada local usado, que misturaria locais sem nome com os escolhidos e encheria a lista.
+- Local repetido aparece uma vez; o que já está salvo não aparece. Pedido cancelado conta; pedido sem ponto no mapa, não.
+- Tocar no local preenche o pedido. Tocar na estrela salva com um nome.
+- Não contam para o limite de 50 e não podem ser apagados. Dados de quem recebe não aparecem.

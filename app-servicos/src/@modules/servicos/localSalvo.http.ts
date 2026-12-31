@@ -1,4 +1,5 @@
 import AxiosAdapter from "../http/axiosAdapter";
+import type { Cidade } from "./cidade.http";
 import type { EnderecoDigitado, LocalEscolhido } from "./geocodificar";
 
 const http = new AxiosAdapter();
@@ -19,9 +20,18 @@ export interface LocalSalvo {
   endereco: EnderecoDigitado | null;
 }
 
+/** Local usado num pedido anterior; `cidade` vem mesmo quando só o ponto foi marcado. */
+export interface LocalRecente extends LocalEscolhido {
+  cidade: Cidade | null;
+}
+
 export const localSalvoHttp = {
-  async listar(): Promise<LocalSalvo[]> {
-    return (await http.get(base, config)).locais;
+  async listar(): Promise<{ locais: LocalSalvo[]; recentes: LocalRecente[] }> {
+    const { locais, recentes } = await http.get(base, config);
+    return {
+      locais,
+      recentes: (recentes ?? []).map(({ latitude, longitude, endereco, cidade }: any) => ({ ponto: { latitude, longitude }, endereco, cidade })),
+    };
   },
   async salvar(nome: string, { ponto, endereco }: LocalEscolhido, substituir: boolean): Promise<LocalSalvo> {
     const { cidade, ...textos } = endereco ?? { cidade: null };

@@ -6,9 +6,14 @@ import { LocaisSalvosUsecase } from "src/@modules/servicos/locaisSalvos/locaisSa
 export class AppLocaisSalvosController {
   constructor(readonly locais: LocaisSalvosUsecase) {}
 
+  /** Os locais salvos e os últimos usados em pedidos. */
   @Get()
   async listar(@Req() req: any, @Res() res: Response) {
-    return res.status(200).json({ locais: await this.locais.listar(req.companyUuid, req.userUuid) });
+    const [locais, recentes] = await Promise.all([
+      this.locais.listar(req.companyUuid, req.userUuid),
+      this.locais.recentes(req.companyUuid, req.userUuid),
+    ]);
+    return res.status(200).json({ locais, recentes });
   }
 
   @Post()

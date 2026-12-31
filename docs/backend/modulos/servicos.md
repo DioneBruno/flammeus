@@ -525,9 +525,13 @@ O cliente salva locais com um nome e escolhe da lista ao fazer um pedido (etapas
 cópia: mudar ou excluir o local não altera pedidos já feitos. Até 50 por pessoa; só ela vê e altera os seus (404 para os
 outros).
 
+`recentes` são os 10 últimos locais diferentes dos pedidos da pessoa (o do serviço, a partida e os destinos), sem os já
+salvos. Saem dos próprios pedidos, inclusive cancelados; não há tabela. Pedido sem ponto no mapa fica fora. Com rua e
+número, o mesmo endereço conta uma vez mesmo que o pino mude um pouco.
+
 | Rota (JWT) | Corpo | Resposta e erros |
 |---|---|---|
-| `GET /servicos/app/locais` | | 200 `{ locais }`, cada um com `uuid`, `nome`, `latitude`, `longitude` e `endereco` (nulo se foi salvo só o ponto) |
+| `GET /servicos/app/locais` | | 200 `{ locais, recentes }`. Cada local tem `uuid`, `nome`, `latitude`, `longitude` e `endereco` (nulo se foi salvo só o ponto); `recentes` tem `latitude`, `longitude`, `endereco` e `cidade` |
 | `POST /servicos/app/locais` | `{ nome, latitude, longitude, cep?, logradouro?, numero?, complemento?, bairro?, cidadeIbge?, substituir? }` | 201 `{ local }`. 409 "Já existe um local com este nome", a menos que venha `substituir: true` (troca o existente); 409 no limite de 50 |
 | `PATCH /servicos/app/locais/:uuid` | `{ nome }` | 200 `{ local }`. 409 nome repetido; 404 |
 | `DELETE /servicos/app/locais/:uuid` | | 204. Apaga a linha; 404 |

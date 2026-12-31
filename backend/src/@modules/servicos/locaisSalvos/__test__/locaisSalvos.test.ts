@@ -1,12 +1,13 @@
 import dataSource from "src/@infra/database/datasource";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
+import { criarArvore } from "../../__test__/arvore.fixture";
 import { PessoasRepository } from "../../pessoas/pessoas.repository";
 import { MeuPerfilUsecase } from "../../pessoas/pessoas.usecases";
 import { PlanosClienteRepository } from "../../planosCliente/planosCliente.repository";
 import { LocaisSalvosRepository } from "../locaisSalvos.repository";
 import { LocaisSalvosUsecase } from "../locaisSalvos.usecases";
 
-const id = (n: number) => `b0f50000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const id = (n: number) => `b0fa0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const A = id(1);
 const B = id(2);
 const U = { ana: id(11), bia: id(12), outra: id(13) };
@@ -27,7 +28,8 @@ async function erro(fn: () => Promise<unknown>): Promise<{ status: number; messa
 }
 
 async function limpar() {
-  for (const t of ["servico_locais_salvos", "servico_pessoas"]) await dataSource.query(`DELETE FROM ${t} WHERE company_uuid = ANY($1)`, [[A, B]]);
+  for (const t of ["servico_locais_salvos", "servico_pedidos", "servico_pessoas", "servico_servicos", "servico_grupos", "servico_categorias"])
+    await dataSource.query(`DELETE FROM ${t} WHERE company_uuid = ANY($1)`, [[A, B]]);
 }
 
 const MSG_LIMITE = "Você já tem 50 locais salvos. Exclua um para salvar outro.";
@@ -192,5 +194,87 @@ describe("locais salvos do cliente", () => {
       expect(await erro(() => locais.excluir(A, U.ana, x))).toEqual(NAO_ENCONTRADO);
       expect(await erro(() => locais.renomear(A, U.ana, x, "X"))).toEqual(NAO_ENCONTRADO);
     }
+  });
+
+  describe("usados recentemente", () => {
+    let pedidos = 0;
+    type Lugar = { latitude?: number; longitude?: number; logradouro?: string; numero?: string; bairro?: string; complemento?: string };
+
+    /** Cada pedido é mais novo que o anterior; `destinos` viram paradas na ordem. */
+    async function pedir(lugar: Lugar, destinos: Lugar[] = [], opcoes: { company?: string; cliente?: string; status?: string } = {}) {
+      const { company = A, cliente = P.ana, status = "aberto" } = opcoes;
+      const arvore = await criarArvore(company);
+      const uuid = id(1000 + ++pedidos);
+      const campos = (l: Lugar) => [
+        l.logradouro ?? null,
+        l.numero ?? null,
+        l.complemento ?? null,
+        l.bairro ?? null,
+        l.latitude ?? null,
+        l.longitude ?? null,
+      ];
+      await dataSource.query(
+        `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, servico_uuid, titulo, status, created_at,
+                                      logradouro, numero, complemento, bairro, latitude, longitude, cidade, uf, cidade_ibge)
+         VALUES ($1, $2, $3, $4, $5, 'Teste', $6, timestamp '2026-01-01' + $7 * interval '1 hour', $8, $9, $10, $11, $12, $13, 'Cuiabá', 'MT', '5103403')`,
+        [uuid, company, cliente, arvore.categoriaUuid, arvore.servicosUuids[0], status, pedidos, ...campos(lugar)],
+      );
+      for (const [i, d] of destinos.entries()) {
+        await dataSource.query(
+          `INSERT INTO servico_pedido_paradas (uuid, company_uuid, pedido_uuid, ordem, logradouro, numero, complemento, bairro, latitude, longitude, cidade, uf, recebedor_nome)
+           VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, 'Cuiabá', 'MT', 'Maria')`,
+          [company, uuid, i + 1, ...campos(d)],
+        );
+      }
+      return uuid;
+    }
+    const rua = (n: number): Lugar => ({ logradouro: "Rua X", numero: String(n), latitude: -15.6 - n / 1000, longitude: -56.1 });
+    const numeros = async () => (await locais.recentes(A, U.ana)).map((x) => x.endereco?.numero);
+
+    test("junta o local e os destinos, do pedido mais novo para o mais antigo, sem dados de quem recebe", async () => {
+      await pedir(rua(1));
+      await pedir(rua(2), [rua(3), rua(4)], { status: "cancelado" });
+      const lista = await locais.recentes(A, U.ana);
+      expect(lista.map((x) => x.endereco?.numero)).toEqual(["2", "3", "4", "1"]);
+      expect(lista[1]).toEqual({
+        latitude: -15.603,
+        longitude: -56.1,
+        cidade: CUIABA,
+        endereco: { cep: "", logradouro: "Rua X", numero: "3", complemento: "", bairro: "", cidade: CUIABA },
+      });
+    });
+
+    test("traz no máximo 10, mesmo com um local repetido em todos os pedidos", async () => {
+      for (let n = 1; n <= 12; n++) await pedir(rua(100), [rua(n)]);
+      expect(await numeros()).toEqual(["100", "12", "11", "10", "9", "8", "7", "6", "5", "4"]);
+    });
+
+    test("mesmo endereço com o pino um pouco diferente é um local só; o complemento diferencia", async () => {
+      await pedir({ ...rua(1), latitude: -15.6011 });
+      await pedir({ ...rua(1), logradouro: "RUA X", latitude: -15.6013 });
+      expect(await locais.recentes(A, U.ana)).toMatchObject([{ latitude: -15.6013 }]);
+      await pedir({ ...rua(1), complemento: "ap 2" });
+      expect(await locais.recentes(A, U.ana)).toHaveLength(2);
+    });
+
+    test("ponto sem endereço entra com a cidade; pedido sem ponto fica fora", async () => {
+      await pedir({ latitude: -15.61, longitude: -56.11 });
+      await pedir({ logradouro: "Rua sem ponto", numero: "9", bairro: "Centro" });
+      expect(await locais.recentes(A, U.ana)).toEqual([{ latitude: -15.61, longitude: -56.11, cidade: CUIABA, endereco: null }]);
+    });
+
+    test("o que já está salvo não aparece", async () => {
+      await pedir(rua(1), [rua(2)]);
+      await locais.salvar(A, U.ana, { nome: "Casa", ...rua(1), cidadeIbge: CUIABA.ibge });
+      expect(await numeros()).toEqual(["2"]);
+    });
+
+    test("não mostra locais de pedidos excluídos, de outra pessoa ou de outra empresa", async () => {
+      await pedir(rua(1), [rua(2)], { cliente: P.bia });
+      await pedir(rua(3), [], { company: B, cliente: P.outra });
+      const excluido = await pedir(rua(4), [rua(5)]);
+      await dataSource.query(`UPDATE servico_pedidos SET deleted_at = now() WHERE uuid = $1`, [excluido]);
+      expect(await locais.recentes(A, U.ana)).toEqual([]);
+    });
   });
 });

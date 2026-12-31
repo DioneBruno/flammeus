@@ -3,7 +3,7 @@ import { cidadePorIbge } from "../cidades/cidades";
 import { MSG_CIDADE_INVALIDA } from "../localizacao/localizacao.usecases";
 import { coordenadasValidas, MSG_COORDENADAS, opcional, texto } from "../pedidos/validacao";
 import type { MeuPerfilUsecase } from "../pessoas/pessoas.usecases";
-import { LocaisSalvosRepository, LocalSalvo, LocalSalvoDados } from "./locaisSalvos.repository";
+import { LocaisSalvosRepository, LocalRecente, LocalSalvo, LocalSalvoDados } from "./locaisSalvos.repository";
 
 const NOME_MAXIMO = 40;
 
@@ -44,6 +44,11 @@ export class LocaisSalvosUsecase {
   async listar(companyUuid: string, userUuid: string): Promise<LocalSalvo[]> {
     const pessoa = await this.perfil.pessoa(companyUuid, userUuid);
     return this.repository.listar(companyUuid, pessoa.uuid);
+  }
+
+  async recentes(companyUuid: string, userUuid: string): Promise<LocalRecente[]> {
+    const pessoa = await this.perfil.pessoa(companyUuid, userUuid);
+    return this.repository.recentes(companyUuid, pessoa.uuid);
   }
 
   /** Nome repetido é recusado, a menos que venha `substituir: true` (a pessoa confirmou a troca). */

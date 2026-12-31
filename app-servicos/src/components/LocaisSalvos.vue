@@ -17,11 +17,12 @@
       </q-card-section>
       <q-card-section v-else-if="!store.locais" class="text-center"><q-spinner size="32px" color="primary" /></q-card-section>
       <q-card-section v-else-if="!locais.length" class="q-pt-none text-body2 text-grey-8">
-        Você ainda não salvou nenhum local. Informe um local e toque em <b>Salvar este local</b>.
+        Você ainda não salvou nenhum local. Informe um local e toque em <b>Salvar este local</b
+        ><template v-if="recentes.length">, ou toque na estrela de um dos usados recentemente</template>.
       </q-card-section>
 
-      <q-list v-if="locais.length" separator class="col scroll q-pb-sm">
-        <q-item v-for="l in achados" :key="l.uuid" v-ripple clickable @click="usar(l)">
+      <q-list v-if="locais.length || recentes.length" separator class="col scroll q-pb-sm">
+        <q-item v-for="l in achados" :key="l.uuid" v-ripple clickable @click="usar({ ponto: { latitude: l.latitude, longitude: l.longitude }, endereco: l.endereco })">
           <q-item-section avatar class="icone"><q-icon name="star" color="primary" /></q-item-section>
           <q-item-section class="texto">
             <q-item-label class="text-weight-bold">{{ l.nome }}</q-item-label>
@@ -38,7 +39,19 @@
             </q-btn>
           </q-item-section>
         </q-item>
-        <q-item v-if="!achados.length"><q-item-section class="text-grey-8">Nenhum local com esse nome ou endereço.</q-item-section></q-item>
+        <q-item v-if="locais.length && !achados.length && !recentes.length"
+          ><q-item-section class="text-grey-8">Nenhum local com esse nome ou endereço.</q-item-section></q-item
+        >
+        <template v-if="recentes.length">
+          <q-item-label header class="text-weight-bold text-grey-8">Usados recentemente</q-item-label>
+          <q-item v-for="(r, i) in recentes" :key="`recente-${i}`" v-ripple clickable @click="usar(r)">
+            <q-item-section avatar class="icone"><q-icon name="history" color="grey-8" /></q-item-section>
+            <q-item-section class="texto">{{ descricaoRecente(r) }}</q-item-section>
+            <q-item-section side>
+              <q-btn flat round color="primary" icon="star_border" :aria-label="`Salvar ${descricaoRecente(r)}`" @click.stop="salvar(r)" />
+            </q-item-section>
+          </q-item>
+        </template>
       </q-list>
     </q-card>
   </q-dialog>
@@ -49,10 +62,10 @@ import { computed, ref } from "vue";
 import { Dialog, Notify, useQuasar } from "quasar";
 import { confirmar } from "src/@modules/servicos/confirmar";
 import { textoEndereco, type LocalEscolhido } from "src/@modules/servicos/geocodificar";
-import { MSG_NOME_REPETIDO, type LocalSalvo } from "src/@modules/servicos/localSalvo.http";
+import { MSG_NOME_REPETIDO, type LocalRecente, type LocalSalvo } from "src/@modules/servicos/localSalvo.http";
 import { useLocaisSalvosStore } from "src/stores/locaisSalvos";
 
-/** Lista dos locais salvos, para escolher, renomear e excluir; também pede o nome e salva um local novo. */
+/** Lista dos locais salvos (escolher, renomear e excluir) e dos últimos usados em pedidos; também pede o nome e salva um local novo. */
 const NOME_MAXIMO = 40;
 const MINIMO_PARA_BUSCA = 8;
 
@@ -65,12 +78,10 @@ const falhou = ref(false);
 let resolver: ((l: LocalEscolhido | null) => void) | null = null;
 
 const locais = computed(() => store.locais ?? []);
-const achados = computed(() => {
-  const termo = semAcento(busca.value ?? "");
-  // Com poucos locais o campo some: um texto que ficou nele não pode esconder nada.
-  if (!termo || locais.value.length < MINIMO_PARA_BUSCA) return locais.value;
-  return locais.value.filter((l) => semAcento(`${l.nome} ${descricao(l)}`).includes(termo));
-});
+// Com poucos locais o campo some: um texto que ficou nele não pode esconder nada.
+const termo = computed(() => (locais.value.length < MINIMO_PARA_BUSCA ? "" : semAcento(busca.value ?? "")));
+const achados = computed(() => locais.value.filter((l) => semAcento(`${l.nome} ${descricao(l)}`).includes(termo.value)));
+const recentes = computed(() => store.recentes.filter((r) => semAcento(descricaoRecente(r)).includes(termo.value)));
 
 function semAcento(texto: string): string {
   return texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -78,6 +89,11 @@ function semAcento(texto: string): string {
 
 function descricao(l: LocalSalvo): string {
   return l.endereco ? textoEndereco(l.endereco) : "Ponto marcado no mapa";
+}
+
+function descricaoRecente(r: LocalRecente): string {
+  if (r.endereco) return textoEndereco(r.endereco);
+  return ["Ponto marcado no mapa", r.cidade && `${r.cidade.nome} - ${r.cidade.uf}`].filter(Boolean).join(" · ");
 }
 
 async function carregar() {
@@ -103,11 +119,8 @@ function escolher(): Promise<LocalEscolhido | null> {
   });
 }
 
-function usar(l: LocalSalvo) {
-  resolver?.({
-    ponto: { latitude: l.latitude, longitude: l.longitude },
-    endereco: l.endereco && { ...l.endereco },
-  });
+function usar({ ponto, endereco }: LocalEscolhido) {
+  resolver?.({ ponto: { ...ponto }, endereco: endereco && { ...endereco } });
   resolver = null;
   aberto.value = false;
 }
