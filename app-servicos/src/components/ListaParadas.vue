@@ -36,6 +36,12 @@
         <div class="col-6">
           <q-btn outline no-caps color="primary" icon="map" label="Ajustar" class="full-width" @click="ajustarNoMapa(p)" />
         </div>
+        <div class="col-12">
+          <q-btn outline no-caps color="primary" icon="star" label="Salvos" class="full-width" @click="trocarPorSalvo(p)" />
+        </div>
+        <div class="col-12 salvar">
+          <salvar-local :ponto="p.ponto" :endereco="p.endereco" :dialogo="locaisSalvos" />
+        </div>
       </q-card-section>
       <q-expansion-item
         label="Quem recebe (opcional)"
@@ -92,6 +98,9 @@
         <div class="col-6">
           <q-btn outline no-caps color="primary" icon="map" label="No mapa" class="full-width botao-grande" @click="adicionarNoMapa" />
         </div>
+        <div class="col-12">
+          <q-btn outline no-caps color="primary" icon="star" label="Salvos" class="full-width" @click="adicionarSalvo" />
+        </div>
       </q-card-section>
     </q-card>
 
@@ -104,13 +113,16 @@
 
     <mapa-local ref="mapa" />
     <endereco-trajeto ref="dialogo" />
+    <locais-salvos ref="locaisSalvos" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import EnderecoTrajeto from "components/EnderecoTrajeto.vue";
+import LocaisSalvos from "components/LocaisSalvos.vue";
 import MapaLocal from "components/MapaLocal.vue";
+import SalvarLocal from "components/SalvarLocal.vue";
 import { sugestaoDoPonto, textoEndereco, type EnderecoDigitado, type LocalEscolhido } from "src/@modules/servicos/geocodificar";
 import type { Coordenadas } from "src/@modules/servicos/localizacao";
 import { novaParada, telefoneInvalido, type ParadaForm } from "src/@modules/servicos/paradas";
@@ -124,6 +136,7 @@ const emit = defineEmits<{ "update:modelValue": [paradas: ParadaForm[]] }>();
 
 const mapa = ref<InstanceType<typeof MapaLocal> | null>(null);
 const dialogo = ref<InstanceType<typeof EnderecoTrajeto> | null>(null);
+const locaisSalvos = ref<InstanceType<typeof LocaisSalvos> | null>(null);
 /** O plano pode ter diminuído com a lista pronta: os destinos a mais continuam à vista, para a pessoa escolher quais tirar. */
 const varias = computed(() => props.maximo > 1 || props.modelValue.length > 1);
 
@@ -186,6 +199,17 @@ async function adicionarNoMapa() {
   if (!local.endereco) await completar(chave, local.ponto, null);
 }
 
+async function adicionarSalvo() {
+  const local = await locaisSalvos.value?.escolher();
+  if (local) adicionar(local);
+}
+
+/** Troca só o local: quem recebe e a observação ficam. */
+async function trocarPorSalvo(p: ParadaForm) {
+  const local = await locaisSalvos.value?.escolher();
+  if (local) mudar(p.chave, local);
+}
+
 async function editarEndereco(p: ParadaForm) {
   const local = await pedirEndereco(p.endereco);
   if (local) mudar(p.chave, local);
@@ -203,6 +227,9 @@ async function ajustarNoMapa(p: ParadaForm) {
 <style scoped>
 .parada {
   border-left: 5px solid var(--q-positive);
+}
+.salvar:empty {
+  display: none;
 }
 .parada--nova {
   border-left-color: var(--q-warning);

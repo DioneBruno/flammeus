@@ -105,6 +105,9 @@ import { AparenciaUsecase, IconeAppUsecase } from "src/@modules/servicos/config/
 
 import { AppConversasController } from "./appConversas.controller";
 import { AppLocalizacaoController } from "./appLocalizacao.controller";
+import { AppLocaisSalvosController } from "./appLocaisSalvos.controller";
+import { LocaisSalvosRepository } from "src/@modules/servicos/locaisSalvos/locaisSalvos.repository";
+import { LocaisSalvosUsecase } from "src/@modules/servicos/locaisSalvos/locaisSalvos.usecases";
 import { GeocodificadorGoogle } from "src/@modules/servicos/localizacao/geocodificadorGoogle";
 import { GeocodificadorOsm } from "src/@modules/servicos/localizacao/geocodificadorOsm";
 import { EnderecoDoPontoUsecase, LimiteLocalizacao, PontoDoEnderecoUsecase } from "src/@modules/servicos/localizacao/localizacao.usecases";
@@ -153,6 +156,7 @@ import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincular
     AppConversasController,
     AppAtendimentosController,
     AppLocalizacaoController,
+    AppLocaisSalvosController,
   ],
   providers: [
     ServicosCron,
@@ -351,6 +355,11 @@ import { VincularPrestadorUsecase } from "src/@modules/servicos/pedidos/vincular
       useFactory: (repository: PessoasRepository, planos: PlanosClienteRepository) => new MeuPerfilUsecase(repository, planos),
       inject: [PessoasRepository, PlanosClienteRepository],
     },
+    {
+      provide: LocaisSalvosUsecase,
+      useFactory: (hub: ConnectionHub, perfil: MeuPerfilUsecase) => new LocaisSalvosUsecase(new LocaisSalvosRepository(hub), perfil),
+      inject: [ConnectionHub, MeuPerfilUsecase],
+    },
     { provide: ArquivosRepository, useFactory: (hub: ConnectionHub) => new ArquivosRepository(hub), inject: [ConnectionHub] },
     {
       provide: ArquivosService,
@@ -409,6 +418,6 @@ export class ServicosModule implements NestModule {
     consumer.apply(DominioMiddleware, ModuloServicosMiddleware).forRoutes(PublicoController);
     consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloServicosMiddleware).forRoutes(PainelCadastrosController, PainelPrestadoresController, PainelOperacaoController, PainelAtendimentosController, PainelClientesController);
     // Externo permitido: sem InternoMiddleware.
-    consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController, AppConversasController, AppAtendimentosController, AppLocalizacaoController);
+    consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController, AppConversasController, AppAtendimentosController, AppLocalizacaoController, AppLocaisSalvosController);
   }
 }

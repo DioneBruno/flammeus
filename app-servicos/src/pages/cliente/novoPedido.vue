@@ -39,7 +39,11 @@
         :icon="pedeTrajeto ? 'route' : 'place'"
         :done="passo > 3"
       >
-        <passo-local :mapa="mapa" :dialogo-endereco="dialogoEndereco" />
+        <passo-local
+          :mapa="mapa"
+          :dialogo-endereco="dialogoEndereco"
+          :locais-salvos="locaisSalvos"
+        />
       </q-step>
 
       <q-step :name="4" title="Quando" icon="schedule">
@@ -48,6 +52,7 @@
     </q-stepper>
     <mapa-local ref="mapa" />
     <endereco-trajeto ref="dialogoEndereco" />
+    <locais-salvos ref="locaisSalvos" />
   </q-page>
 </template>
 
@@ -55,8 +60,10 @@
 import { onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import EnderecoTrajeto from "components/EnderecoTrajeto.vue";
+import LocaisSalvos from "components/LocaisSalvos.vue";
 import MapaLocal from "components/MapaLocal.vue";
 import { useCatalogoStore } from "src/stores/catalogo";
+import { useLocaisSalvosStore } from "src/stores/locaisSalvos";
 import { useSessaoStore } from "src/stores/sessao";
 import PassoDetalhes from "./novoPedido/PassoDetalhes.vue";
 import PassoLocal from "./novoPedido/PassoLocal.vue";
@@ -71,6 +78,7 @@ const sessao = useSessaoStore();
 
 const mapa = ref<InstanceType<typeof MapaLocal> | null>(null);
 const dialogoEndereco = ref<InstanceType<typeof EnderecoTrajeto> | null>(null);
+const locaisSalvos = ref<InstanceType<typeof LocaisSalvos> | null>(null);
 
 const {
   passo,
@@ -91,6 +99,10 @@ onMounted(async () => {
   void carregarLimites();
   // O plano pode ter mudado no painel desde que o app abriu.
   void sessao.carregarEu();
+  // Só para saber o que já está salvo: se falhar, a lista tenta de novo ao abrir.
+  void useLocaisSalvosStore()
+    .carregar()
+    .catch(() => undefined);
   try {
     await catalogo.garantir();
     // Vindo da vitrine com um serviço escolhido: já começa no passo 2 (no 3, se o serviço não aceita mídia).

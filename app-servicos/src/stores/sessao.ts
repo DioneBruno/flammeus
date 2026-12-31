@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { armazenamento } from "src/@modules/sessao/armazenamento";
 import { servicosHttp } from "src/@modules/http/servicos.http";
 import type { CadastroEmailInput, Eu, Pessoa } from "src/@modules/http/servicos.http";
+import { useLocaisSalvosStore } from "./locaisSalvos";
 
 export type Modo = "cliente" | "prestador";
 
@@ -153,6 +154,7 @@ export const useSessaoStore = defineStore("sessao", {
       this.temGoogle = false;
       this.planoCliente = null;
       this.modo = "cliente";
+      useLocaisSalvosStore().limpar();
     },
   },
 });

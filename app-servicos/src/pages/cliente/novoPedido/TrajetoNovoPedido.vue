@@ -37,6 +37,12 @@
         <q-icon name="error_outline" class="q-mr-xs" />Fica fora da área
         atendida. Ajuste o ponto.
       </div>
+      <salvar-local
+        :ponto="coordenadas"
+        :endereco="enderecoPartida"
+        :dialogo="locaisSalvos"
+        class="q-mt-xs block"
+      />
     </q-card-section>
     <q-card-section class="row q-col-gutter-sm">
       <div class="col-6">
@@ -59,6 +65,17 @@
           :label="coordenadas ? 'Ajustar' : 'No mapa'"
           class="full-width botao-grande"
           @click="emit('abrirMapaPartida')"
+        />
+      </div>
+      <div class="col-12">
+        <q-btn
+          outline
+          no-caps
+          color="primary"
+          icon="star"
+          label="Salvos"
+          class="full-width"
+          @click="escolherPartidaSalva"
         />
       </div>
     </q-card-section>
@@ -119,6 +136,12 @@
         <q-icon name="location_city" class="q-mr-xs" />Fora das cidades
         atendidas (pode)
       </template>
+      <salvar-local
+        :ponto="destino"
+        :endereco="enderecoChegada"
+        :dialogo="locaisSalvos"
+        class="q-mt-xs block"
+      />
     </q-card-section>
     <q-card-section class="row q-col-gutter-sm">
       <div class="col-6">
@@ -143,6 +166,17 @@
           @click="abrirMapaChegada"
         />
       </div>
+      <div class="col-12">
+        <q-btn
+          outline
+          no-caps
+          color="primary"
+          icon="star"
+          label="Salvos"
+          class="full-width"
+          @click="escolherChegadaSalva"
+        />
+      </div>
     </q-card-section>
   </q-card>
 </template>
@@ -151,7 +185,9 @@
 import { computed } from "vue";
 import type EnderecoTrajeto from "components/EnderecoTrajeto.vue";
 import ListaParadas from "components/ListaParadas.vue";
+import type LocaisSalvos from "components/LocaisSalvos.vue";
 import type MapaLocal from "components/MapaLocal.vue";
+import SalvarLocal from "components/SalvarLocal.vue";
 import {
   textoEndereco,
   type EnderecoDigitado,
@@ -163,6 +199,7 @@ import { useNovoPedido } from "./useNovoPedido";
 const props = defineProps<{
   mapa: InstanceType<typeof MapaLocal> | null;
   dialogoEndereco: InstanceType<typeof EnderecoTrajeto> | null;
+  locaisSalvos: InstanceType<typeof LocaisSalvos> | null;
 }>();
 /** Marcar a partida no mapa é igual a marcar o local de um serviço sem trajeto: quem faz é o passo. */
 const emit = defineEmits<{ abrirMapaPartida: [] }>();
@@ -248,6 +285,14 @@ async function pedirEndereco(
   return props.mapa?.abrir(achado.ponto, rotulo, {
     endereco: achado.endereco,
   });
+}
+
+async function escolherPartidaSalva() {
+  aplicarPartida(await props.locaisSalvos?.escolher());
+}
+
+async function escolherChegadaSalva() {
+  aplicarChegada(await props.locaisSalvos?.escolher());
 }
 
 async function informarEnderecoPartida() {

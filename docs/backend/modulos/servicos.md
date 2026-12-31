@@ -8,9 +8,9 @@
 > `docs/superpowers/specs/2026-12-17-servicos-etapa1-design.md`.
 
 - Código: `backend/src/@modules/servicos/` (`arquivos`, `avaliacoes`, `avisos`, `arvore` (grupos e serviços), `categorias`, `cidades`, `config`,
-  `conversas`, `eventos`, `ocorrencias`, `pedidos`, `pessoas`, `planos`, `prestadores`, `shared`)
+  `conversas`, `eventos`, `locaisSalvos`, `ocorrencias`, `pedidos`, `pessoas`, `planos`, `prestadores`, `shared`)
 - HTTP: `backend/src/http/servicos/` (`PublicoController`, `AppPessoasController`, `AppPrestadorController`,
-  `AppArquivosController`, `AppPedidosController`, `AppConversasController`, `PainelCadastrosController`,
+  `AppArquivosController`, `AppLocaisSalvosController`, `AppPedidosController`, `AppConversasController`, `PainelCadastrosController`,
   `PainelPrestadoresController`, `PainelOperacaoController`, `ServicosGateway` (Socket.IO), `ServicosCron`)
 - Módulo por empresa: chave `servicos` em `MODULOS_VALIDOS` (`@modules/empresa/modulos/modulos.ts`) e
   `ModuloServicosMiddleware` (`http/middleware/modulo.middleware.ts`)
@@ -75,6 +75,7 @@ Google (`1793000001700..1793000001900`), 1 da imagem de categoria (`179300000200
 | `1793000002600-servico-grupos-servicos-icone` | coluna `icone` em `servico_grupos` e `servico_servicos` |
 | `1793000002700-servico_grupos_servicos-imagem-inicio` | donos de arquivo `grupo` e `servico`; colunas `imagem_arquivo_uuid` e `mostrar_no_inicio` em `servico_grupos` (padrão `false`) e `servico_servicos` (padrão `true`) |
 | `1793000003100-servico-paradas-planos-cliente` | `servico_pedido_paradas`, `servico_planos_cliente`, colunas `servico_pessoas.plano_cliente_uuid` e `servico_servicos.varios_destinos`; troca o CHECK do destino por `distancia_km >= 0` e **converte** cada pedido com trajeto em uma parada |
+| `1793000003200-create-servico_locais_salvos` | `servico_locais_salvos` |
 
 **Ordem do deploy da `1793000003100` (vários destinos):**
 
@@ -343,6 +344,7 @@ Todas com `uuid` PK, `company_uuid` (FK `auth_companies`, `ON DELETE CASCADE`), 
 | `servico_atendimentos` | conversa da equipe com uma pessoa sobre um pedido: único `(pedido_uuid, pessoa_uuid)`, `papel` (`cliente/prestador`), `ultima_mensagem_em`, `email_enviado_em` |
 | `servico_atendimento_mensagens` | `texto`, `lida_em` e um só autor: `autor_usuario_uuid` (equipe) ou `autor_pessoa_uuid` |
 | `servico_pedido_paradas` | os destinos do pedido: `pedido_uuid`, `ordem` (a do cliente; única por pedido), endereço (`cep`, `logradouro`, `numero`, `complemento`, `bairro`, `cidade`, `uf`, todos opcionais), `latitude`/`longitude` (obrigatórias), `recebedor_nome`, `recebedor_telefone`, `observacao`, `status` (`pendente/entregue/nao_entregue`), `motivo` (só em `nao_entregue`), `marcada_em` |
+| `servico_locais_salvos` | locais que o cliente salvou: `pessoa_uuid`, `nome` (único por pessoa, sem diferenciar maiúsculas), endereço opcional (`cep`, `logradouro`, `numero`, `complemento`, `bairro`, `cidade_ibge`), `latitude`/`longitude` (obrigatórias). Sem `deleted_at`: excluir apaga a linha |
 | `servico_planos_cliente` | plano do **cliente**: `nome` (até 60; único por empresa), `valor_mensal` (guardado, ainda sem cobrança), `max_destinos` (2..50), `ativo`. Quem tem fica em `servico_pessoas.plano_cliente_uuid` |
 
 ## Regras de domínio
@@ -516,6 +518,19 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `POST /conversas/:uuid/lidas` | marca como lidas |
 | `GET /atendimentos` | conversas da pessoa com a equipe, com não lidas |
 | `GET /atendimentos/:uuid/mensagens?antesDe=`, `POST .../mensagens`, `POST .../lidas` | ler, responder (`{ texto }`) e marcar como lidas; só o próprio participante |
+
+#### Locais salvos do cliente
+
+O cliente salva locais com um nome e escolhe da lista ao fazer um pedido (etapas Onde e Trajeto). O pedido recebe uma
+cópia: mudar ou excluir o local não altera pedidos já feitos. Até 50 por pessoa; só ela vê e altera os seus (404 para os
+outros).
+
+| Rota (JWT) | Corpo | Resposta e erros |
+|---|---|---|
+| `GET /servicos/app/locais` | | 200 `{ locais }`, cada um com `uuid`, `nome`, `latitude`, `longitude` e `endereco` (nulo se foi salvo só o ponto) |
+| `POST /servicos/app/locais` | `{ nome, latitude, longitude, cep?, logradouro?, numero?, complemento?, bairro?, cidadeIbge?, substituir? }` | 201 `{ local }`. 409 "Já existe um local com este nome", a menos que venha `substituir: true` (troca o existente); 409 no limite de 50 |
+| `PATCH /servicos/app/locais/:uuid` | `{ nome }` | 200 `{ local }`. 409 nome repetido; 404 |
+| `DELETE /servicos/app/locais/:uuid` | | 204. Apaga a linha; 404 |
 
 ### Painel (`/servicos/painel`, interno)
 

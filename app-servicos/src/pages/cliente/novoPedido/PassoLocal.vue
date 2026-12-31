@@ -4,10 +4,20 @@
       v-if="pedeTrajeto"
       :mapa="mapa"
       :dialogo-endereco="dialogoEndereco"
+      :locais-salvos="locaisSalvos"
       @abrir-mapa-partida="abrirMapa"
     />
 
     <template v-else>
+      <q-btn
+        outline
+        no-caps
+        color="primary"
+        icon="star"
+        label="Salvos"
+        class="botao-grande"
+        @click="escolherSalvo"
+      />
       <q-tabs
         v-model="abaLocal"
         no-caps
@@ -58,6 +68,11 @@
             label="Limpar"
             @click="limparLocal"
           />
+          <salvar-local
+            :ponto="coordenadas"
+            :endereco="enderecoPartida"
+            :dialogo="locaisSalvos"
+          />
         </div>
         <div v-if="coordenadas" class="q-mt-sm">
           <div v-if="enderecoPartida">
@@ -95,6 +110,7 @@
           v-model="endereco.bairro"
           outlined
           label="Bairro"
+          maxlength="80"
           :rules="[(v: string) => !!v?.trim() || 'Informe o bairro']"
           lazy-rules
         />
@@ -102,21 +118,40 @@
           v-model="endereco.logradouro"
           outlined
           label="Rua"
+          maxlength="150"
           :rules="[(v: string) => !!v?.trim() || 'Informe a rua']"
           lazy-rules
         />
         <div class="row q-col-gutter-sm">
           <div class="col-5">
-            <q-input v-model="endereco.numero" outlined label="Número" />
+            <q-input
+              v-model="endereco.numero"
+              outlined
+              label="Número"
+              maxlength="20"
+            />
           </div>
           <div class="col-7">
             <q-input
               v-model="endereco.complemento"
               outlined
               label="Complemento"
+              maxlength="80"
             />
           </div>
         </div>
+        <q-btn
+          v-if="enderecoCompleto"
+          flat
+          dense
+          no-caps
+          color="primary"
+          icon="star_border"
+          label="Salvar este local"
+          class="self-start"
+          :loading="localizando"
+          @click="salvarEndereco"
+        />
       </template>
     </template>
 
@@ -155,14 +190,21 @@
 </template>
 
 <script setup lang="ts">
+import { computed, ref } from "vue";
+import { Notify } from "quasar";
 import CampoCep from "components/CampoCep.vue";
 import type EnderecoTrajeto from "components/EnderecoTrajeto.vue";
+import type LocaisSalvos from "components/LocaisSalvos.vue";
 import type MapaLocal from "components/MapaLocal.vue";
+import SalvarLocal from "components/SalvarLocal.vue";
 import SeletorCidade from "components/SeletorCidade.vue";
+import { digitosCep } from "src/@modules/servicos/cep";
 import type { Cidade } from "src/@modules/servicos/cidade.http";
 import {
+  localizarEndereco,
   sugestaoDoPonto,
   textoEndereco,
+  type EnderecoDigitado,
 } from "src/@modules/servicos/geocodificar";
 import { pedidoHttp } from "src/@modules/servicos/pedido.http";
 import TrajetoNovoPedido from "./TrajetoNovoPedido.vue";
@@ -172,6 +214,7 @@ import { useNovoPedido } from "./useNovoPedido";
 const props = defineProps<{
   mapa: InstanceType<typeof MapaLocal> | null;
   dialogoEndereco: InstanceType<typeof EnderecoTrajeto> | null;
+  locaisSalvos: InstanceType<typeof LocaisSalvos> | null;
 }>();
 
 const {
@@ -221,8 +264,15 @@ async function abrirMapa() {
   }
   // Fora da área a tela já pede para ajustar o ponto.
   if (atendida === null) return;
-  // Seguiu para a próxima etapa ou limpou o local enquanto a cidade era conferida.
-  if (passo.value !== 3 || !coordenadas.value) return;
+  // Seguiu para a próxima etapa, limpou ou trocou o local (por um salvo) enquanto a cidade era conferida.
+  const atual = coordenadas.value;
+  if (
+    passo.value !== 3 ||
+    atual?.latitude !== ponto.latitude ||
+    atual.longitude !== ponto.longitude ||
+    enderecoPartida.value
+  )
+    return;
   enderecoPartida.value =
     (await props.dialogoEndereco?.completar(
       "Complete o endereço",
@@ -243,6 +293,77 @@ async function editarEndereco() {
     !!atual,
   );
   if (editado) enderecoPartida.value = editado;
+}
+
+async function escolherSalvo() {
+  const escolhido = await props.locaisSalvos?.escolher();
+  if (!escolhido) return;
+  aplicarPartida(escolhido);
+  abaLocal.value = "mapa";
+}
+
+/** Endereço da aba Endereço, com o mínimo para achar o ponto dele; null se falta algo. */
+const enderecoCompleto = computed<EnderecoDigitado | null>(() => {
+  const texto = (v: string | null) => v?.trim() ?? "";
+  const cep = digitosCep(endereco.cep ?? "");
+  const logradouro = texto(endereco.logradouro);
+  const bairro = texto(endereco.bairro);
+  if (!cidade.value || !logradouro || !bairro) return null;
+  if (cep && cep.length !== 8) return null;
+  return {
+    cep,
+    cidade: cidade.value,
+    logradouro,
+    numero: texto(endereco.numero),
+    complemento: texto(endereco.complemento),
+    bairro,
+  };
+});
+const localizando = ref(false);
+
+/** A aba Endereço não tem ponto: acha o do endereço, a pessoa confirma no mapa, e o pedido passa a usar o local salvo. */
+async function salvarEndereco() {
+  const digitado = enderecoCompleto.value;
+  if (!digitado || localizando.value) return;
+  const avisar = (type: "warning" | "negative", message: string) =>
+    Notify.create({ type, message, position: "top" });
+  localizando.value = true;
+  let achado;
+  try {
+    achado = await localizarEndereco(digitado);
+  } catch {
+    return avisar(
+      "negative",
+      "Não foi possível buscar o endereço. Tente de novo ou use a aba No mapa.",
+    );
+  } finally {
+    localizando.value = false;
+  }
+  // Saiu da aba ou da etapa enquanto a busca respondia.
+  if (passo.value !== 3 || abaLocal.value !== "endereco") return;
+  if (!achado)
+    return avisar(
+      "negative",
+      "Endereço não encontrado. Confira os dados ou use a aba No mapa.",
+    );
+  if (!achado.achouRua)
+    avisar(
+      "warning",
+      "Não achamos a rua no mapa. Arraste até o local certo.",
+    );
+  const escolhido = await props.mapa?.abrir(achado.ponto, "Local do serviço", {
+    endereco: digitado,
+  });
+  if (!escolhido || !(await props.locaisSalvos?.salvar(escolhido))) return;
+  // Enquanto salvava, a pessoa saiu da aba, escolheu outro local ou corrigiu o endereço: vale o que ela fez.
+  if (
+    passo.value !== 3 ||
+    abaLocal.value !== "endereco" ||
+    JSON.stringify(enderecoCompleto.value) !== JSON.stringify(digitado)
+  )
+    return;
+  aplicarPartida(escolhido);
+  abaLocal.value = "mapa";
 }
 
 function irParaQuando() {

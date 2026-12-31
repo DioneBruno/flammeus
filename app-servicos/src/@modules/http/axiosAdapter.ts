@@ -15,7 +15,7 @@ export default class AxiosAdapter implements HttpClient {
   async patch(url: string, request: object, config?: AxiosRequestConfig) {
     return (await api.patch(url, request, config)).data;
   }
-  async delete(url: string) {
-    return (await api.delete(url)).data;
+  async delete(url: string, config?: AxiosRequestConfig) {
+    return (await api.delete(url, config)).data;
   }
 }
